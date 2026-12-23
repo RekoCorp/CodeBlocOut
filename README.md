@@ -4,6 +4,10 @@ Sorry Guigui, j'étais obligé 😂
 
 **Grouik** : 17 petits jeux chez les cochons, sur PC et téléphone, installables et jouables hors ligne. Ni pub, ni compte, ni dépendance.
 
+**👉 Jouer : https://rekocorp.github.io/CodeBlocOut/**
+
+En bonus, la Foire : un classement truqué, une boutique qui ne vend rien et des mentions illégales.
+
 ## Lancer
 
 ```sh

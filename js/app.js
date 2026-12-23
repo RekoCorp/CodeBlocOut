@@ -4,6 +4,7 @@ import { store, day, dayBefore, liveStreak } from './store.js';
 import { rng, hash } from './rng.js';
 import { sfx, buzz } from './sound.js';
 import { boom, boomAt, shake } from './fx.js';
+import { foire } from './foire.js';
 import { intro } from './intro.js';
 import { icon } from './icons.js';
 import { GAMES, GROUPS, PAY, better } from './games/index.js';
@@ -18,7 +19,7 @@ const DAILY = GAMES.filter(g => g.daily != null);
 /** Le tour des jeux change chaque jour, sans jamais tomber deux fois de suite sur le même. */
 export function dailyFor(d = day()) { const [y, m, j] = d.split('-').map(Number), n = Math.floor(Date.UTC(y, m - 1, j) / 864e5); return DAILY[(n * 3) % DAILY.length]; }
 
-const TABS = [['', 'Jouer', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['carnet', 'Carnet', 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3'], ['troupeau', 'Troupeau', 'M4 13a8 8 0 0116 0 8 6 0 01-16 0zM10 14v1M14 14v1M5 8L4 4l4 2M19 8l1-4-4 2'], ['reglages', 'Réglages', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6']];
+const TABS = [['', 'Jouer', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['carnet', 'Carnet', 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3'], ['troupeau', 'Troupeau', 'M4 13a8 8 0 0116 0 8 6 0 01-16 0zM10 14v1M14 14v1M5 8L4 4l4 2M19 8l1-4-4 2'], ['foire', 'La Foire', 'M4 10l2-6h12l2 6M4 10a2.700 2.700 0 005.300 0 2.700 2.700 0 005.400 0 2.700 2.700 0 005.300 0M6 13v7h12v-7'], ['reglages', 'Réglages', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6']];
 function bar(route) {
   $('barre').replaceChildren(h('a.logo', { href: '#/', 'aria-label': 'Grouik, accueil' }, 'Grouik'),
     h('nav', { 'aria-label': 'Navigation' }, TABS.map(([p, t, d]) => h('a', { href: '#/' + p, 'aria-current': route === p ? 'page' : null }, h('span', { svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>` }), t))),
@@ -67,11 +68,11 @@ function theme() { const t = store.data.settings.theme; document.documentElement
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
 
 function reglages() {
-  const s = store.data.settings, sw = (k, t) => h('label.row', h('span', t), h('input', { type: 'checkbox', role: 'switch', checked: s[k], onchange: e => { s[k] = e.target.checked; store.save(); if (s[k]) k === 'sound' ? sfx.oink() : buzz(40); } }));
+  const s0 = store.data, s = s0.settings, sw = (k, t) => h('label.row', h('span', t), h('input', { type: 'checkbox', role: 'switch', checked: s[k], onchange: e => { s[k] = e.target.checked; store.save(); if (s[k]) k === 'sound' ? sfx.oink() : buzz(40); } }));
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: async e => { const f = e.target.files[0]; if (!f) return; try { if (f.size > 2e5) throw 0; const j = JSON.parse(await f.text()); if (j?.v !== 1) throw 0; store.replace(j); theme(); route(); toast('Sauvegarde restaurée.'); } catch { toast('Ce fichier n’est pas une sauvegarde Grouik.'); } } });
   const save = () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(store.data)], { type: 'application/json' })), download: `grouik-${day()}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   const wipe = () => { const d = modal('sheet', h('h2', 'Tout effacer ?'), h('p', 'Truffes, records, missions et cochons seront perdus. Exporte une sauvegarde avant, au cas où.'), h('div.tools', h('button.btn.soft', { onclick: () => d.close() }, 'Garder'), h('button.btn.danger', { onclick: () => { d.close(); store.reset(); theme(); route(); toast('Tout est effacé.'); } }, 'Tout effacer'))); };
-  view.replaceChildren(h('div.wrap.narrow', h('h1', 'Réglages'), sw('sound', 'Sons'), sw('vibrate', 'Vibrations'),
+  view.replaceChildren(h('div.wrap.narrow', h('h1', 'Réglages'), h('label.row', h('span', 'Ton nom au classement'), h('input.name', { maxlength: 20, value: s0.name, placeholder: 'Toi', autocomplete: 'off', onchange: e => { s0.name = e.target.value.trim(); store.save(); } })), sw('sound', 'Sons'), sw('vibrate', 'Vibrations'),
     h('label.row', h('span', 'Apparence'), h('select', { onchange: e => { s.theme = e.target.value; store.save(); theme(); } }, [['auto', 'Comme l’appareil'], ['jour', 'Jour'], ['nuit', 'Nuit']].map(([v, t]) => h('option', { value: v, selected: s.theme === v }, t)))),
     h('h2', 'Sauvegarde'), h('p', 'Ta progression reste sur cet appareil. Exporte-la pour la passer du téléphone au PC.'), h('div.tools', h('button.btn', { type: 'button', onclick: save }, 'Exporter'), h('button.btn.soft', { type: 'button', onclick: () => file.click() }, 'Importer'), file, h('button.btn.soft', { type: 'button', onclick: wipe }, 'Tout effacer')),
     !standalone() && [h('h2', 'Application'), h('button.btn', { type: 'button', onclick: install }, 'Installer l’app')]));
@@ -129,7 +130,7 @@ function route() {
   stop(); document.querySelectorAll('dialog[open]').forEach(d => d.close());
   const [, p = '', id] = location.hash.split('/'), g = GAMES.find(x => x.id === id);
   document.body.classList.toggle('playing', p === 'jeu' || p === 'defi'); bar(p);
-  if (p === 'jeu' && g) play(g); else if (p === 'defi') play(dailyFor(), true); else ({ carnet, troupeau, reglages }[p] || home)();
+  if (p === 'jeu' && g) play(g); else if (p === 'defi') play(dailyFor(), true); else ({ carnet, troupeau, reglages, foire: () => view.replaceChildren(foire(dressed())) }[p] || home)();
   document.title = (p === 'jeu' && g ? g.name + ', ' : '') + 'Grouik'; scrollTo(0, 0); 
 }
 addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true }); });
