@@ -3,9 +3,10 @@ import { pig, BREEDS, breed, truffle, OUTFITS } from './pig.js';
 import { store, day, dayBefore, liveStreak } from './store.js';
 import { rng, hash } from './rng.js';
 import { sfx, buzz } from './sound.js';
-import { boom, boomAt, shake } from './fx.js';
+import { boom, boomAt, shake, rain } from './fx.js';
 import { foire } from './foire.js';
-import { intro } from './intro.js';
+import { news, alive, clearGags, initGags } from './gags.js';
+import { intro, slogan } from './intro.js';
 import { icon } from './icons.js';
 import { GAMES, GROUPS, PAY, better } from './games/index.js';
 
@@ -41,14 +42,15 @@ const QUIPS = {
 const quip = (good, r) => { const l = QUIPS[good ? 'win' : 'lose']; return `« ${l[Math.floor(Math.random() * l.length)]} »`; };
 function home() {
   const s = store.data, dg = dailyFor(), did = s.daily.last === day(), streak = liveStreak(s.daily), nb = nextPig();
-  const pupils = [0, 1].map(() => h('i')), snout = h('button.snout', { type: 'button', 'aria-label': `Lancer le défi du jour : ${dg.name}`, onclick: () => { if (snout.disabled) return; snout.disabled = true; sfx.oink(); snout.classList.add('squish'); setTimeout(() => { sfx.boom(); boomAt(snout, 40); shake(); }, 220); setTimeout(() => { if (snout.isConnected) location.hash = '#/defi'; }, 800); } }, h('i'), h('i'));
-  const face = h('section.face', h('div.ear.l'), h('div.ear.r'), h('div.eyes', pupils.map(p => h('span', p))), snout,
-    h('div.pitch', h('h1', 'Appuie sur le groin'), h('p', did ? `Défi du jour réussi : ${dg.name}. Tu peux le rejouer.` : `Défi du jour : ${dg.name}. ${dg.tag}`), h('p.streak', streak ? `Série en cours : ${plural(streak, 'jour')}` : 'Une nouvelle partie chaque matin, la même pour tous.')));
+  let eyes; const pupils = [0, 1].map(() => h('i')), snout = h('button.snout', { type: 'button', 'aria-label': `Lancer le défi du jour : ${dg.name}`, onclick: () => { if (snout.disabled) return; snout.disabled = true; sfx.oink(); snout.classList.add('squish'); setTimeout(() => { sfx.boom(); boomAt(snout, 40); shake(); }, 220); setTimeout(() => { if (snout.isConnected) location.hash = '#/defi'; }, 800); } }, h('i'), h('i'));
+  const face = h('section.face', h('div.ear.l'), h('div.ear.r'), slogan('h1'), h('div.eyes', eyes = pupils.map((p, i) => h('button', { type: 'button', 'aria-label': i ? 'Œil droit' : 'Œil gauche' }, p))), snout,
+    h('div.pitch', h('h2', 'Appuie sur le groin'), h('p', did ? `Défi du jour réussi : ${dg.name}. Tu peux le rejouer.` : `Défi du jour : ${dg.name}. ${dg.tag}`), h('p.streak', streak ? `Série en cours : ${plural(streak, 'jour')}` : 'Une nouvelle partie chaque matin, la même pour tous.')));
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) face.addEventListener('pointermove', e => pupils.forEach(p => { const r = p.parentNode.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); p.style.transform = `translate(${Math.cos(a) * 26}%,${Math.sin(a) * 26}%)`; }));
+  alive(face, eyes);
   const card = g => { const n = g.goals.filter((_, i) => s.done[`${g.id}.${i}`]).length; return h('a.card', { href: '#/jeu/' + g.id }, h('span.pic', { svg: icon(g.id) }), h('strong', g.name), h('span.tag', g.tag), h('span.dots', { 'aria-label': `${n} mission${n > 1 ? 's' : ''} sur 3` }, [0, 1, 2].map(i => h('i' + (i < n ? '.on' : ''))))); };
-  view.replaceChildren(face, h('div.wrap', !standalone() && h('div.install', h('p', 'Garde Grouik sur ton écran d’accueil. Il marche aussi sans réseau.'), h('button.btn', { type: 'button', onclick: install }, 'Installer l’app')),
+  view.replaceChildren(face, h('div.wrap', news(), !standalone() && h('div.install', h('p', 'Garde Grouik sur ton écran d’accueil. Il marche aussi sans réseau.'), h('button.btn', { type: 'button', onclick: install }, 'Installer l’app')),
     Object.entries(GROUPS).map(([k, t]) => h('section', h('h2', t), h('div.cards', GAMES.filter(g => g.group === k).map(card)))),
-    nb && h('a.next', { href: '#/troupeau' }, h('span.shade', { svg: pig(nb) }), h('span', `Encore ${plural(nb.at - s.truffes, 'truffe')} avant l’arrivée d’un nouveau cochon.`))));
+    nb && h('a.next', { href: '#/troupeau' }, h('span.shade', { svg: pig(nb) }), h('span', `Encore ${plural(nb.at - s.truffes, 'truffe')} avant l’arrivée d’un nouveau cochon.`)), h('footer', h('p', h('strong', 'Grouik est un jeu et une blague.'), ' Gratuit, sans pub, sans compte. Aucun vrai cochon, beaucoup de faux caca.'))));
 }
 
 function carnet() {
@@ -120,7 +122,7 @@ function play(g, daily) {
     const share = async () => { const t = `Grouik, défi du ${new Date().toLocaleDateString('fr-FR')} : ${g.name}${g.score ? ', ' + fmt[g.score](r.score) : ''}. Série : ${plural(s.daily.streak, 'jour')}.`; try { if (navigator.share) await navigator.share({ text: t, url: location.href.split('#')[0] }); else { await navigator.clipboard.writeText(t); toast('Résultat copié.'); } } catch { /* partage annulé */ } };
     const d = modal('sheet', h('div.big', { svg: pig(fresh[0]?.id || dressed(), { mood: good ? 'joie' : 'triste' }) }), h('h2', title), h('p', r.text), h('p.quip', quip(good, r)), g.score && ok && r.score != null && h('p.score', fmt[g.score](r.score)), lines.length > 0 && h('ul.lines', lines.map(l => h('li', l))), gain > 0 && h('p.gain', h('span', { svg: truffle() }), `+${plural(gain, 'truffe')}`), fresh.map(b => h('p.fresh', `${b.name} rejoint ton troupeau !`)),
       h('div.tools', h('button.btn', { autofocus: true, onclick: () => { d.close(); start(); } }, daily && ok ? 'Refaire' : 'Rejouer'), daily && ok && h('button.btn.soft', { onclick: share }, 'Partager'), h('button.btn.soft', { onclick: () => { d.close(); location.hash = '#/'; } }, 'Autres jeux')));
-    if (good) { sfx.boom(); boom(innerWidth / 2, innerHeight * .4, lines.length ? 70 : 40); } else boom(innerWidth / 2, innerHeight * .35, 6, ['chili']);
+    if (good) { sfx.boom(); boom(innerWidth / 2, innerHeight * .4, lines.length ? 70 : 40); } else { rain(28); setTimeout(() => sfx.fart(1.4), 500); }
     return d;
   }
   start();
@@ -129,14 +131,14 @@ function play(g, daily) {
 function route() {
   stop(); document.querySelectorAll('dialog[open]').forEach(d => d.close());
   const [, p = '', id] = location.hash.split('/'), g = GAMES.find(x => x.id === id);
-  document.body.classList.toggle('playing', p === 'jeu' || p === 'defi'); bar(p);
+  clearGags(!p || !['jeu', 'defi', 'carnet', 'troupeau', 'reglages', 'foire'].includes(p)); document.body.classList.toggle('playing', p === 'jeu' || p === 'defi'); bar(p);
   if (p === 'jeu' && g) play(g); else if (p === 'defi') play(dailyFor(), true); else ({ carnet, troupeau, reglages, foire: () => view.replaceChildren(foire(dressed())) }[p] || home)();
   document.title = (p === 'jeu' && g ? g.name + ', ' : '') + 'Grouik'; scrollTo(0, 0); 
 }
 addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true }); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 addEventListener('appinstalled', () => { installer = null; toast('Grouik est installé.'); route(); });
-theme(); route(); if (!location.hash || location.hash === '#/') intro();
+initGags(); theme(); route(); if (!location.hash || location.hash === '#/') intro();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel=manifest]')) {
   const had = !!navigator.serviceWorker.controller; let once = false;
   navigator.serviceWorker.register('sw.js').then(r => { const offer = w => w && had && toast('Une nouvelle version est prête.', { label: 'Mettre à jour', run: () => { once = true; w.postMessage('go'); } }); offer(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => w.state === 'installed' && offer(w)); }); }).catch(() => {});

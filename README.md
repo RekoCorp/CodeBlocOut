@@ -1,10 +1,16 @@
 # CodeBlocOut
 
+**Maintenant c'est CodeBlocOut ! Vive les raloufs !**
+
 Sorry Guigui, j'étais obligé 😂
 
-**Grouik** : 17 petits jeux chez les cochons, sur PC et téléphone, installables et jouables hors ligne. Ni pub, ni compte, ni dépendance.
+**Grouik est un jeu et une blague** : 18 mini-jeux avec des cochons, des explosions et beaucoup trop de caca. Sur PC et téléphone, installable et jouable hors ligne. Ni pub, ni compte, ni dépendance.
+
+![Grouik](partage.png)
 
 **👉 Jouer : https://rekocorp.github.io/CodeBlocOut/**
+
+À essayer : toucher la page d'accueil, tirer la chasse, taper « caca » au clavier.
 
 En bonus, la Foire : un classement truqué, une boutique qui ne vend rien et des mentions illégales.
 

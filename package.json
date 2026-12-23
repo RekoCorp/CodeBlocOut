@@ -1,6 +1,7 @@
 {
   "name": "grouik",
   "version": "1.0.0",
+  "description": "Un jeu et une blague : 18 mini-jeux de cochons.",
   "private": true,
   "type": "module",
   "scripts": {

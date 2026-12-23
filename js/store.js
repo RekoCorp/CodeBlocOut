@@ -1,6 +1,6 @@
 // Sauvegarde locale. Si le navigateur la refuse, le jeu continue en mémoire.
 const KEY = 'grouik.v1';
-const blank = () => ({ v: 1, name: '', pig: 'ouest', outfit: '', truffes: 0, done: {}, games: {}, daily: { last: '', streak: 0, best: 0 }, settings: { sound: true, vibrate: true, theme: 'auto' }, levels: {} });
+const blank = () => ({ v: 1, name: '', pig: 'ouest', outfit: '', truffes: 0, done: {}, games: {}, gags: {}, daily: { last: '', streak: 0, best: 0 }, settings: { sound: true, vibrate: true, theme: 'auto' }, levels: {} });
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 const num = x => Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0;
 /** Toute donnée relue (disque ou fichier importé) passe ici : types forcés, clés inconnues jetées. */
@@ -11,6 +11,7 @@ export function clean(raw) {
   if (['beret', 'toque', 'casque'].includes(r.outfit)) b.outfit = r.outfit;
   b.truffes = Math.min(num(r.truffes), 1e6);
   for (const k of Object.keys(obj(r.done))) if (key(k)) b.done[k] = 1;
+  for (const k of Object.keys(obj(r.gags))) if (key(k)) b.gags[k] = 1;
   for (const [k, g] of Object.entries(obj(r.games))) if (key(k)) {
     const best = {};
     for (const [l, s] of Object.entries(obj(obj(g).best))) if (/^\d$/.test(l) && Number.isFinite(s)) best[l] = s;

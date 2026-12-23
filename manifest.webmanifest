@@ -1,6 +1,6 @@
 {
-  "id": "./", "name": "Grouik, les jeux de la soue", "short_name": "Grouik",
-  "description": "17 petits jeux chez les cochons, jouables hors ligne.",
+  "id": "./", "name": "Grouik, un jeu et une blague", "short_name": "Grouik",
+  "description": "Grouik est un jeu et une blague : 18 mini-jeux avec des cochons, des explosions et beaucoup trop de caca. Gratuit, sans pub, jouable hors ligne.",
   "lang": "fr", "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#f5afbd", "theme_color": "#f5afbd", "categories": ["games"],
   "icons": [

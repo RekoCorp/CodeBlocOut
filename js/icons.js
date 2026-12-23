@@ -1,10 +1,11 @@
 // Vignettes des jeux : chacune montre une vraie situation de jeu.
-import { pig, truffle, mole, fox, apple } from './pig.js';
+import { poop, pig, truffle, mole, fox, apple } from './pig.js';
 const at = (s, x, y, w) => s.replace('<svg ', `<svg x="${x}" y="${y}" width="${w}" height="${w}" `);
 const box = (x, y, w, f, o = '') => `<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="4" fill="${f}" ${o}/>`;
 const txt = (t, x, y, s = 22, f = '#35151f') => `<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="middle" font-weight="800" font-family="Bricolage,sans-serif">${t}</text>`;
 const g3 = f => [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => f(8 + i % 3 * 29, 8 + (i / 3 | 0) * 29, i)).join('');
 const D = {
+  alerte: () => `<rect x="4" y="4" width="92" height="92" rx="10" fill="#8fa9b8"/><path d="M4 78h92v8a10 10 0 01-10 10H14A10 10 0 014 86z" fill="#5f9e6c"/>` + at(poop(), 6, 10, 30) + at(poop(), 64, 26, 28) + at(poop(), 38, 2, 24) + at(pig('ouest', { mood: 'triste' }), 26, 46, 48),
   peter: () => `<path d="M50 2l10 20 22-12-6 24 22 6-20 14 16 18-24-2-2 24-18-16-18 16-2-24-24 2 16-18L2 40l22-6-6-24 22 12z" fill="#f2c230"/>` + at(pig('ouest', { mood: 'triste' }), 24, 24, 52),
   truffiere: () => g3((x, y, i) => box(x, y, 26, [1, 2, 4, 5].includes(i) ? '#c99a78' : '#7b4633') + (i === 1 ? txt(1, x + 13, y + 21) : i === 4 ? txt(2, x + 13, y + 21) : i === 6 ? at(mole(), x + 1, y + 1, 24) : i === 2 ? at(truffle(), x + 2, y + 2, 22) : '')),
   sudokochon: () => g3((x, y, i) => box(x, y, 26, i === 4 ? '#f5afbd' : '#fff4ee') + (i === 4 ? at(pig('ouest'), x + 1, y + 1, 24) : txt([5, 3, 8, 1, 0, 6, 9, 7, 2][i], x + 13, y + 21))),
