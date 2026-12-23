@@ -1,5 +1,5 @@
 // Fichier généré par tools/release.mjs. Ne pas modifier à la main.
-const CACHE = 'grouik-60c574dc72';
+const CACHE = 'grouik-92d1e348fa';
 const FILES = [
   "./",
   "css/1-base.css",

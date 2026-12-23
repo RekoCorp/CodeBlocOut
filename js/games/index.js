@@ -1,7 +1,7 @@
 /**
  * Catalogue des jeux. L'ordre de GAMES est celui de l'accueil et du carnet.
  *
- * Chaque jeu exporte un objet (exemple complet dans docs/ARCHITECTURE.md) :
+ * Chaque jeu exporte un objet (tutoriel dans README.md) :
  *   id       identifiant court, utilisé dans l'adresse et la sauvegarde : ne jamais le changer
  *   name     nom affiché                    tag     phrase d'accroche
  *   group    clé de GROUPS                  levels  noms des niveaux

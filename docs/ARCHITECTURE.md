@@ -1,4 +1,6 @@
-# Comprendre Grouik en dix minutes
+# Référence technique
+
+Tu découvres le projet ? Commence par le [README](../README.md), plus progressif. Ce document donne les détails.
 
 Grouik est écrit en JavaScript, HTML et CSS simples. Il n'y a ni framework, ni étape de compilation : le navigateur lit les fichiers tels qu'ils sont dans ce dépôt.
 
@@ -75,39 +77,7 @@ Tu peux ajouter d'autres champs : les missions du jeu les reçoivent.
 
 ## Ajouter un jeu
 
-1. Crée `js/games/pile.js` :
-
-```js
-/** Pile ou groin : deviner le côté de la pièce. */
-import { h } from '../ui/dom.js';
-
-export default {
-  id: 'pile',
-  name: 'Pile ou groin',
-  group: 'vif',
-  tag: 'Une chance sur deux, comme d’habitude.',
-  levels: ['Normal'],
-  rules: ['Choisis un côté.'],
-  goals: [
-    ['Gagne une fois', result => result.win],
-    ['Gagne sur groin', result => result.win && result.side === 'groin'],
-    ['Gagne sur pile', result => result.win && result.side === 'pile'],
-  ],
-  mount(root, api) {
-    const guess = side => {
-      const landed = api.rng.pick(['pile', 'groin']);
-      api.finish({ win: side === landed, side, text: `C’était ${landed}.` });
-    };
-    const button = side => h('button.btn', { type: 'button', onclick: () => guess(side) }, side);
-    root.append(h('div.tools', button('pile'), button('groin')));
-  },
-};
-```
-
-2. Ajoute-le à `GAMES` dans `js/games/index.js`.
-3. Dessine sa vignette dans `js/art/icons.js`, sous la même clé `pile`.
-4. Teste ses règles dans `tests/jeux.test.js`, et corrige le nombre de jeux dans `tests/coeur.test.js`.
-5. Lance `npm test`, puis `npm run release`.
+Le tutoriel pas à pas est dans le [README](../README.md#7-créer-ton-propre-jeu).
 
 ## La sauvegarde
 
@@ -124,6 +94,8 @@ Pour ajouter un champ, complète `emptySave()` **et** `clean()`. Sinon, il dispa
 ## Hors ligne et mises à jour
 
 `npm run release` liste les fichiers et calcule un numéro de version dans `sw.js`. Le navigateur garde tout en cache. À la visite suivante, il télécharge la nouvelle version et recharge l'accueil. Pendant une partie, il propose seulement la mise à jour.
+
+Sur `localhost`, ce cache est coupé pour ne pas gêner le développement. Ajoute `?horsligne` à l'adresse pour le tester.
 
 **Si tu oublies `npm run release`, tes changements n'arrivent pas chez les joueurs déjà venus.**
 
