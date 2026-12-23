@@ -40,12 +40,12 @@ const chat = () => h('section.chat', h('h2', 'Les premières réactions'), h('ul
 function home() {
   const s = store.data, dg = dailyFor(), did = s.daily.last === day(), streak = liveStreak(s.daily), nb = nextPig();
   let eyes; const pupils = [0, 1].map(() => h('i')), snout = h('button.snout', { type: 'button', 'aria-label': `Lancer le défi du jour : ${dg.name}`, onclick: () => { if (snout.disabled) return; snout.disabled = true; sfx.oink(); snout.classList.add('squish'); setTimeout(() => { sfx.boom(); boomAt(snout, 40); shake(); }, 220); setTimeout(() => { if (snout.isConnected) location.hash = '#/defi'; }, 800); } }, h('i'), h('i'));
-  const face = h('section.face', h('div.ear.l'), h('div.ear.r'), slogan('h1'), h('div.eyes', eyes = pupils.map((p, i) => h('button', { type: 'button', 'aria-label': i ? 'Œil droit' : 'Œil gauche' }, p))), snout,
+  const face = h('section.face', h('div.ear.l'), h('div.ear.r'), installCard(), slogan('h1'), h('div.eyes', eyes = pupils.map((p, i) => h('button', { type: 'button', 'aria-label': i ? 'Œil droit' : 'Œil gauche' }, p))), snout,
     h('div.pitch', h('h2', 'Appuie sur le groin'), h('p', did ? `Défi du jour réussi : ${dg.name}. Tu peux le rejouer.` : `Défi du jour : ${dg.name}. ${dg.tag}`), h('p.streak', streak ? `Série en cours : ${plural(streak, 'jour')}` : 'Une nouvelle partie chaque matin, la même pour tous.')));
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) face.addEventListener('pointermove', e => pupils.forEach(p => { const r = p.parentNode.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); p.style.transform = `translate(${Math.cos(a) * 26}%,${Math.sin(a) * 26}%)`; }));
   alive(face, eyes);
   const card = g => { const n = g.goals.filter((_, i) => s.done[`${g.id}.${i}`]).length; return h('a.card', { href: '#/jeu/' + g.id }, h('span.pic', { svg: icon(g.id) }), h('strong', g.name), h('span.tag', g.tag), h('span.dots', { 'aria-label': `${n} mission${n > 1 ? 's' : ''} sur 3` }, [0, 1, 2].map(i => h('i' + (i < n ? '.on' : ''))))); };
-  view.replaceChildren(face, h('div.wrap', installCard(), news(), chat(), Object.entries(GROUPS).map(([k, t]) => h('section', h('h2', t), h('div.cards', GAMES.filter(g => g.group === k).map(card)))),
+  view.replaceChildren(face, h('div.wrap', news(), chat(), Object.entries(GROUPS).map(([k, t]) => h('section', h('h2', t), h('div.cards', GAMES.filter(g => g.group === k).map(card)))),
     nb && h('a.next', { href: '#/troupeau' }, h('span.shade', { svg: pig(nb) }), h('span', `Encore ${plural(nb.at - s.truffes, 'truffe')} avant l’arrivée d’un nouveau cochon.`)), h('footer', h('p', h('strong', 'Grouik est un jeu et une blague.'), ' Gratuit, sans pub, sans compte. Aucun vrai cochon, beaucoup de faux caca.'))));
 }
 
@@ -135,7 +135,11 @@ addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true
 watchInstall(route);
 initGags(); theme(); route(); if (!location.hash || location.hash === '#/') intro();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel=manifest]')) {
+  // Nouvelle version : rechargement automatique sur l'accueil, simple proposition en pleine partie.
   const had = !!navigator.serviceWorker.controller; let once = false;
-  navigator.serviceWorker.register('sw.js').then(r => { const offer = w => w && had && toast('Une nouvelle version est prête.', { label: 'Mettre à jour', run: () => { once = true; w.postMessage('go'); } }); offer(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => w.state === 'installed' && offer(w)); }); }).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (once) location.reload(); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { r.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had || once) return; once = true;
+    if (document.body.classList.contains('playing') || document.querySelector('dialog[open]')) toast('Une nouvelle version est prête.', { label: 'Mettre à jour', run: () => location.reload() }); else location.reload();
+  });
 }

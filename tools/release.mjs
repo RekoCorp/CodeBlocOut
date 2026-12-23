@@ -6,9 +6,8 @@ const id = v.digest('hex').slice(0, 10);
 writeFileSync('sw.js', `// Fichier généré par tools/release.mjs. Ne pas modifier à la main.
 const CACHE = 'grouik-${id}';
 const FILES = ${JSON.stringify(['./', ...files])};
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('grouik-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
-self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting(); });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then(async c => (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('./')) || fetch(e.request)));

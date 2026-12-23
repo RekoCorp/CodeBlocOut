@@ -25,7 +25,7 @@ export async function install(os) {
 }
 export function installCard() {
   if (standalone()) return null; const me = here().os, names = { android: 'Sur Android', iphone: 'Sur iPhone', pc: 'Sur PC' }, order = [me, ...Object.keys(names).filter(k => k !== me)];
-  return h('section.install', h('img', { src: 'icons/icone-192.png', alt: '', width: 76, height: 76 }), h('div.why', h('h2', 'Mets le cochon sur ton écran d’accueil'), h('p', 'Une vraie icône, en plein écran, même sans réseau. Et sans passer par un magasin d’applications.')),
+  return h('section.install', h('img', { src: 'icons/icone-192.png', alt: '', width: 76, height: 76 }), h('div.why', h('h2', 'Ajoute l’app à ton écran d’accueil'), h('p', 'Gratuite, en plein écran, même sans réseau.')),
     h('div.tools', order.map(k => h('button.btn' + (k === me ? '' : '.soft'), { type: 'button', onclick: () => install(k) }, k === me ? `Installer ${names[k].toLowerCase().replace('iphone', 'iPhone').replace('android', 'Android').replace('pc', 'PC')}` : names[k]))));
 }
 export function watchInstall(refresh) {
