@@ -2,6 +2,7 @@
 import { h, toast } from './ui.js'; import { pig } from './pig.js'; import { store } from './store.js'; import { sfx } from './sound.js'; import { boom, boomAt, shake } from './fx.js';
 const RIVALS = [['Jean-Groin', 'tamworth', 99999, 'Score homologué par son cousin'], ['Mamie Lardon', 'mangalica', 4200, 'Joue avec le tracteur allumé'], ['Le Baron Ventru', 'gascon', 950, 'A mangé l’arbitre'], ['Couic', 'duroc', 300, 'S’est assis sur la manette'], ['Une botte de paille', null, 40, 'Fait de son mieux']];
 const COOKIES = ['Le cochon a mangé tous les cookies. Rien à accepter.', 'On a vérifié : il reste zéro cookie.', 'Il a aussi mangé le bandeau.'];
+const STRAW = '<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="28" width="80" height="56" rx="10" fill="#f2c230"/><path d="M20 40h24M52 46h28M18 58h20M48 64h30M22 74h26M30 28l-6-14M50 28l2-16M68 28l9-12" stroke="#b48716" stroke-width="4" stroke-linecap="round"/><path d="M32 28v56M68 28v56" stroke="#a32030" stroke-width="5"/></svg>';
 const pick = l => l[Math.floor(Math.random() * l.length)];
 let n = 0;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,7 +19,7 @@ const LAW = ['Article 1. Le cochon a toujours raison. En cas de doute, voir l’
 export function foire(me) {
   const list = [...RIVALS, [store.data.name || 'Toi', me, store.data.truffes, 'En personne', true]].sort((a, b) => b[2] - a[2]);
   return h('div.wrap', h('h1', 'La Foire'), h('p.lead', 'Tout ce qu’un grand site de jeux se doit d’avoir, en moins utile.'),
-    h('section', h('h2', 'Classement mondial de la ferme'), h('p', 'Truqué avec soin. Tes truffes sont vraies, les rivaux sont inventés.'), h('ol.rank', list.map(([name, p, s, why, mine], i) => h('li' + (mine ? '.me' : ''), h('b', String(i + 1)), h('span.who', p ? { svg: pig(p) } : {}), h('span', h('strong', name), h('small', why)), h('b', s.toLocaleString('fr-FR')))))),
+    h('section', h('h2', 'Classement mondial de la ferme'), h('p', 'Truqué avec soin. Tes truffes sont vraies, les rivaux sont inventés.'), h('ol.rank', list.map(([name, p, s, why, mine], i) => h('li' + (mine ? '.me' : ''), h('b', String(i + 1)), h('span.who', { svg: p ? pig(p) : STRAW }), h('span', h('strong', name), h('small', why)), h('b', s.toLocaleString('fr-FR')))))),
     h('section', h('h2', 'Boutique'), h('p', 'Tout est à 0 €, et ça les vaut.'), h('div.shop', SHOP.map(([t, d, f]) => h('article', h('strong', t), h('p', d), h('button.btn', { type: 'button', 'aria-label': `Prendre : ${t}`, onclick: e => f(e.currentTarget) }, 'Prendre'))))),
     h('section', h('h2', 'Mentions illégales'), h('ul.law', LAW.map(l => h('li', l)))));
 }

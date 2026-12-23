@@ -17,7 +17,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .logo{font-size:1.6rem;text-decoration:none;min-height:44px;display:flex;align-items:center}
 .purse{display:flex;align-items:center;gap:6px;font-weight:800;text-decoration:none;background:var(--panel);border-radius:99px;padding:6px 14px 6px 8px;min-height:44px;font-variant-numeric:tabular-nums}.purse span{width:26px}
 nav{position:fixed;inset:auto 0 0;display:flex;background:var(--panel);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
-nav a{flex:1;display:grid;justify-items:center;gap:1px;padding:6px 2px;font-size:.8rem;font-weight:700;text-decoration:none;border-radius:14px}nav a span{width:24px}nav a[aria-current]{background:var(--act);color:var(--on-act)}
+nav a{flex:1;display:grid;justify-items:center;gap:1px;padding:6px 2px;font-size:.8rem;font-weight:700;text-decoration:none;border-radius:14px;white-space:nowrap}nav a span{width:24px}nav a[aria-current]{background:var(--act);color:var(--on-act)}
 .playing nav{display:none}.playing{padding-bottom:env(safe-area-inset-bottom)}
 /* accueil : la page est une tête de cochon */
 .face{position:relative;display:grid;justify-items:center;padding:6px var(--pad) 34px;overflow-x:clip;margin-top:-8px}
