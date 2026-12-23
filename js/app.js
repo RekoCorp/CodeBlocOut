@@ -40,6 +40,10 @@ const QUIPS = {
   lose: ['Ton cochon regarde ailleurs, par politesse.', 'Rien de grave. Le tracteur aussi cale au démarrage.', 'On dira que c’était le vent.', 'Le conseil de la ferme a voté : tu peux recommencer.', 'Même le jambon a sué.'],
 };
 const quip = (good, r) => { const l = QUIPS[good ? 'win' : 'lose']; return `« ${l[Math.floor(Math.random() * l.length)]} »`; };
+/** Vraies réactions, participants anonymes : ni nom, ni pseudo, ni photo. */
+const CHAT = [[0, 'C’est bientôt Noël, mais savez c’est bientôt quoi d’autre ?'], [0, 'C’est CodeBlocOut !'], [1, '😂😂😂', 'rire'], [1, 'Tu t’amuses vien'], [2, 'Mais la dingerie']];
+const WHO = [['L’éleveur', 'bayonne'], ['Ralouf anonyme n° 1', 'tamworth'], ['Ralouf anonyme n° 2', 'gascon']];
+const chat = () => h('section.chat', h('h2', 'Les premières réactions'), h('ul', CHAT.map(([w, t, c], i) => h('li' + (w ? '' : '.moi') + (c ? '.' + c : ''), h('span.tete', { svg: pig(WHO[w][1], { mood: 'joie' }) }), h('div', (!i || CHAT[i - 1][0] !== w) && h('small', WHO[w][0]), h('p', t))))), h('p.best', 'Conversation authentique. Les raloufs ont souhaité garder l’anonymat.'));
 function home() {
   const s = store.data, dg = dailyFor(), did = s.daily.last === day(), streak = liveStreak(s.daily), nb = nextPig();
   let eyes; const pupils = [0, 1].map(() => h('i')), snout = h('button.snout', { type: 'button', 'aria-label': `Lancer le défi du jour : ${dg.name}`, onclick: () => { if (snout.disabled) return; snout.disabled = true; sfx.oink(); snout.classList.add('squish'); setTimeout(() => { sfx.boom(); boomAt(snout, 40); shake(); }, 220); setTimeout(() => { if (snout.isConnected) location.hash = '#/defi'; }, 800); } }, h('i'), h('i'));
@@ -48,7 +52,7 @@ function home() {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) face.addEventListener('pointermove', e => pupils.forEach(p => { const r = p.parentNode.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); p.style.transform = `translate(${Math.cos(a) * 26}%,${Math.sin(a) * 26}%)`; }));
   alive(face, eyes);
   const card = g => { const n = g.goals.filter((_, i) => s.done[`${g.id}.${i}`]).length; return h('a.card', { href: '#/jeu/' + g.id }, h('span.pic', { svg: icon(g.id) }), h('strong', g.name), h('span.tag', g.tag), h('span.dots', { 'aria-label': `${n} mission${n > 1 ? 's' : ''} sur 3` }, [0, 1, 2].map(i => h('i' + (i < n ? '.on' : ''))))); };
-  view.replaceChildren(face, h('div.wrap', news(), !standalone() && h('div.install', h('p', 'Garde Grouik sur ton écran d’accueil. Il marche aussi sans réseau.'), h('button.btn', { type: 'button', onclick: install }, 'Installer l’app')),
+  view.replaceChildren(face, h('div.wrap', news(), chat(), !standalone() && h('div.install', h('p', 'Garde Grouik sur ton écran d’accueil. Il marche aussi sans réseau.'), h('button.btn', { type: 'button', onclick: install }, 'Installer l’app')),
     Object.entries(GROUPS).map(([k, t]) => h('section', h('h2', t), h('div.cards', GAMES.filter(g => g.group === k).map(card)))),
     nb && h('a.next', { href: '#/troupeau' }, h('span.shade', { svg: pig(nb) }), h('span', `Encore ${plural(nb.at - s.truffes, 'truffe')} avant l’arrivée d’un nouveau cochon.`)), h('footer', h('p', h('strong', 'Grouik est un jeu et une blague.'), ' Gratuit, sans pub, sans compte. Aucun vrai cochon, beaucoup de faux caca.'))));
 }
