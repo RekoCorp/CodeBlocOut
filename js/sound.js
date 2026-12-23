@@ -1,0 +1,28 @@
+import { store } from './store.js';
+let ac;
+function ctx() {
+  if (!store.data.settings.sound) return null;
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch { return null; }
+}
+export function tone(f, d = .12, type = 'triangle', vol = .12, when = 0) {
+  const c = ctx(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + when;
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + d);
+}
+function oink(when = 0, pitch = 1) {
+  const c = ctx(); if (!c) return;
+  const t = c.currentTime + when, o = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), f = c.createBiquadFilter(), g = c.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(130 * pitch, t); o.frequency.exponentialRampToValueAtTime(290 * pitch, t + .09); o.frequency.exponentialRampToValueAtTime(110 * pitch, t + .24);
+  lfo.frequency.value = 38; lg.gain.value = 45; lfo.connect(lg).connect(o.frequency);
+  f.type = 'bandpass'; f.frequency.value = 850 * pitch; f.Q.value = 1.6;
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.4, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .26);
+  o.connect(f).connect(g).connect(c.destination); o.start(t); lfo.start(t); o.stop(t + .27); lfo.stop(t + .27);
+}
+export const buzz = ms => { if (store.data.settings.vibrate) try { navigator.vibrate?.(ms); } catch { /* non géré */ } };
+export const sfx = {
+  tap: () => tone(330, .06, 'triangle', .08), good: () => { tone(523, .1); tone(784, .16, 'triangle', .12, .08); },
+  bad: () => { tone(150, .22, 'sawtooth', .07); buzz(60); }, oink,
+  win: () => { [392, 523, 659, 784].forEach((f, i) => tone(f, .2, 'triangle', .13, i * .1)); oink(.42, 1.2); buzz([30, 40, 60]); },
+  lose: () => { oink(0, .7); oink(.28, .55); buzz(120); },
+};

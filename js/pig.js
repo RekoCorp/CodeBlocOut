@@ -1,0 +1,45 @@
+// Un seul dessin de cochon, réglé par race. Aucune image à charger.
+const K = '#2b2026';
+export const BREEDS = [
+  { id: 'ouest', name: "Blanc de l'Ouest", at: 0, skin: '#f8c3c8', ear: '#ee9fac', snout: '#ee94a4', flop: true, fact: "Grand cochon rose aux oreilles tombantes, venu de l'ouest de la France." },
+  { id: 'culnoir', name: 'Cul noir limousin', at: 20, skin: '#f6cfc9', ear: K, snout: '#e9a0a2', patches: [[50, 8, 46, 26]], fact: 'Tête et arrière-train noirs, le reste clair. Impossible de le confondre.' },
+  { id: 'duroc', name: 'Duroc', at: 50, skin: '#b4532f', ear: '#8d3a20', snout: '#d77e58', fact: "Robe rousse, né aux États-Unis." },
+  { id: 'bayeux', name: 'Bayeux', at: 90, skin: '#fbdcd9', ear: '#efb0b4', snout: '#eea2ab', patches: [[24, 40, 11, 12], [70, 24, 10, 9], [80, 66, 9, 10]], flop: true, fact: 'Un Normand clair semé de taches noires bien rondes.' },
+  { id: 'gascon', name: 'Gascon', at: 140, skin: '#4a3a42', ear: K, snout: '#7b6068', eye: '#fff', fact: 'Entièrement noir, à son aise dehors dans le Sud-Ouest.' },
+  { id: 'tamworth', name: 'Tamworth', at: 200, skin: '#e58a3c', ear: '#c96c22', snout: '#f4b27a', fact: 'Roux doré, oreilles bien droites, venu d’Angleterre.' },
+  { id: 'hampshire', name: 'Hampshire', at: 270, skin: '#3d3138', ear: K, snout: '#8a6a72', eye: '#fff', band: '#fbe9e6', fact: 'Noir, avec une ceinture blanche.' },
+  { id: 'pietrain', name: 'Piétrain', at: 350, skin: '#e9dcd8', ear: '#7c6a6c', snout: '#e3a5ab', patches: [[72, 40, 17, 19, '#85757a'], [22, 72, 12, 10, '#85757a'], [36, 18, 9, 7, '#85757a']], fact: "Tacheté de gris, il porte le nom d'un village belge." },
+  { id: 'basque', name: 'Pie noir du Pays basque', at: 440, skin: '#f7c9cc', ear: K, snout: '#574049', flop: true, patches: [[50, 74, 60, 26], [14, 34, 18, 30], [86, 34, 18, 30]], fact: 'Une race basque, noire à la tête et à la croupe.' },
+  { id: 'kunekune', name: 'Kunekune', at: 540, skin: '#d9b48a', ear: '#8d6540', snout: '#c08a68', wattles: true, patches: [[74, 28, 16, 16, '#6b4a33']], fact: 'Son nom maori veut dire « gros et rond ». Il porte des pendeloques sous le menton.' },
+  { id: 'mangalica', name: 'Mangalica', at: 650, skin: '#efdcae', ear: '#cfae72', snout: '#8d6a5e', wool: true, fact: 'Le cochon frisé de Hongrie, avec une vraie toison.' },
+  { id: 'or', name: "Cochon d'or", at: 800, skin: '#f3bd2e', ear: '#d1901a', snout: '#fbdc7a', gold: true, fact: "Aucun éleveur n'en a jamais vu. Toi, si." },
+];
+export const breed = id => BREEDS.find(b => b.id === id) || BREEDS[0];
+let uid = 0;
+/** Tête de cochon en SVG. mood: calme | joie | triste | dodo. mud: couverte de boue. */
+export function pig(id = 'ouest', { mood = 'calme', mud = false, attrs = '' } = {}) {
+  const b = typeof id === 'object' ? id : breed(id), n = 'pg' + ++uid, eye = b.eye || '#2a1119';
+  const head = 'M50 14C76 14 92 32 92 55C92 78 74 92 50 92C26 92 8 78 8 55C8 32 24 14 50 14Z';
+  const ears = b.flop
+    ? `<path d="M30 17C16 8 3 18 4 42C15 45 28 36 33 24Z"/><path d="M70 17C84 8 97 18 96 42C85 45 72 36 67 24Z"/>`
+    : `<path d="M14 36C6 20 8 6 13 3C24 5 36 13 39 21Z"/><path d="M86 36C94 20 92 6 87 3C76 5 64 13 61 21Z"/>`;
+  const eyes = mood === 'dodo'
+    ? `<path d="M25 47q6 6 12 0M63 47q6 6 12 0" fill="none" stroke="${eye}" stroke-width="4" stroke-linecap="round"/>`
+    : mood === 'joie'
+      ? `<path d="M25 48q6-9 12 0M63 48q6-9 12 0" fill="none" stroke="${eye}" stroke-width="4.5" stroke-linecap="round"/>`
+      : `<circle cx="31" cy="45" r="5" fill="${eye}"/><circle cx="69" cy="45" r="5" fill="${eye}"/>${mood === 'triste' ? `<path d="M23 36l12-4M77 36l-12-4" stroke="${eye}" stroke-width="3.5" stroke-linecap="round"/>` : ''}`;
+  const wool = b.wool ? [18, 34, 50, 66, 82].map((x, i) => `<circle cx="${x}" cy="${[31, 18, 14, 18, 31][i]}" r="11"/>`).join('') : '';
+  const mouth = mood === 'triste' ? 'M40 86q10-6 20 0' : 'M38 82q12 8 24 0';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false" ${attrs}><clipPath id="${n}"><path d="${head}"/></clipPath>
+<g fill="${b.ear}">${ears}</g><path d="${head}" fill="${b.skin}"/><g clip-path="url(#${n})">
+${b.band ? `<rect x="41" y="0" width="18" height="100" fill="${b.band}"/>` : ''}${(b.patches || []).map(([x, y, rx, ry, c]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c || K}"/>`).join('')}
+${mud ? `<path d="M0 0H100V36Q90 30 84 44T66 34T48 40T30 32T14 46T0 38Z" fill="#6d3f2c"/><circle cx="80" cy="74" r="7" fill="#6d3f2c"/><circle cx="18" cy="72" r="5" fill="#6d3f2c"/>` : ''}</g>
+${wool ? `<g fill="#f7ebcb" stroke="#d8c08a" stroke-width="2">${wool}</g>` : ''}${b.wattles ? `<g fill="${b.ear}"><ellipse cx="33" cy="93" rx="4" ry="7"/><ellipse cx="67" cy="93" rx="4" ry="7"/></g>` : ''}
+${mud || b.id === 'basque' ? `<circle cx="31" cy="45" r="9" fill="#fbe9e6"/><circle cx="69" cy="45" r="9" fill="#fbe9e6"/>` : ''}${eyes}
+<path d="${mouth}" fill="none" stroke="${eye}" stroke-width="3" stroke-linecap="round"/><ellipse cx="50" cy="65" rx="20" ry="14.5" fill="${b.snout}"/><ellipse cx="43" cy="65" rx="3.6" ry="5.6" fill="#2a1119" opacity=".78"/><ellipse cx="57" cy="65" rx="3.6" ry="5.6" fill="#2a1119" opacity=".78"/>
+${b.gold ? '<path d="M24 28l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#fff6cf"/>' : ''}</svg>`;
+}
+export const truffle = (attrs = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" ${attrs}><path d="M12 2.5c3 0 4 1.6 6 2.6s3.6 3.2 3.2 6.4.3 4.400-2.200 6.800-4.200 3.200-7.200 3.200-5.700-.6-7.500-3.100S2 14 2.700 11s1.100-4.700 3.300-6S9 2.500 12 2.500z" fill="#4b2f27"/><g fill="#8a6350"><circle cx="9" cy="8" r="1.500"/><circle cx="15" cy="9.500" r="1.300"/><circle cx="11" cy="13.500" r="1.500"/><circle cx="16.500" cy="15" r="1.200"/><circle cx="7" cy="15" r="1.100"/></g></svg>`;
+export const mole = () => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 16c24 0 34 24 34 50 0 14-14 20-34 20s-34-6-34-20c0-26 10-50 34-50z" fill="#4a3f4c"/><path d="M34 42h10M56 42h10" stroke="#fff" stroke-width="4" stroke-linecap="round"/><ellipse cx="50" cy="56" rx="11" ry="8" fill="#ef9aa8"/><g fill="#efb3b0"><ellipse cx="22" cy="74" rx="11" ry="8"/><ellipse cx="78" cy="74" rx="11" ry="8"/></g></svg>`;
+export const fox = () => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M12 8l26 18h24L88 8l2 40C88 70 66 92 50 92S12 70 10 48z" fill="#d9601f"/><path d="M10 50c14 0 26 8 40 42C30 90 12 70 10 50zM90 50C76 50 64 58 50 92c20-2 38-22 40-42z" fill="#fff0e2"/><path d="M18 18l12 10-10 8zM82 18L70 28l10 8z" fill="#5b2410"/><path d="M27 48l14 5M73 48l-14 5" stroke="#2a1119" stroke-width="6" stroke-linecap="round"/><circle cx="50" cy="86" r="7" fill="#2a1119"/></svg>`;
+export const apple = () => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 32c10-10 36-8 36 20 0 22-16 38-26 38-5 0-6-2-10-2s-5 2-10 2c-10 0-26-16-26-38 0-28 26-30 36-20z" fill="#c8322f"/><path d="M50 32c0-10 2-16 8-22" stroke="#4b2f27" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M58 18c8-10 20-8 24-6-4 10-16 14-24 6z" fill="#2e6b45"/></svg>`;

@@ -1,0 +1,15 @@
+{
+  "id": "./", "name": "Grouik, les jeux de la soue", "short_name": "Grouik",
+  "description": "16 petits jeux chez les cochons, jouables hors ligne.",
+  "lang": "fr", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f5afbd", "theme_color": "#f5afbd", "categories": ["games"],
+  "icons": [
+    { "src": "icons/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Défi du jour", "url": "./#/defi" },
+    { "name": "Carnet de missions", "url": "./#/carnet" }
+  ]
+}
