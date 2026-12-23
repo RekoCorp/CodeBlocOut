@@ -1,16 +1,71 @@
-// Recense les fichiers de l'app et écrit sw.js. À lancer avant chaque mise en ligne : npm run release
-import { createHash } from 'node:crypto'; import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-const files = ['index.html', 'manifest.webmanifest', ...['css', 'js', 'fonts', 'icons'].flatMap(d => readdirSync(d, { recursive: true }).map(f => `${d}/${f}`))].filter(f => /\.(html|webmanifest|css|js|woff2|png|svg)$/.test(f)).sort();
-const v = createHash('sha256'); files.forEach(f => v.update(f).update(readFileSync(f)));
-const id = v.digest('hex').slice(0, 10);
-writeFileSync('sw.js', `// Fichier généré par tools/release.mjs. Ne pas modifier à la main.
-const CACHE = 'grouik-${id}';
-const FILES = ${JSON.stringify(['./', ...files])};
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('grouik-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
-self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(async c => (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('./')) || fetch(e.request)));
+/**
+ * Prépare une mise en ligne : écrit sw.js, le service worker qui rend le site jouable hors ligne.
+ * À lancer avant chaque envoi : npm run release
+ *
+ * Le numéro de version est une empreinte du contenu des fichiers. Il change dès qu'un seul
+ * caractère change, ce qui prévient les navigateurs qu'une nouvelle version existe.
+ */
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+const FOLDERS = ['css', 'js', 'fonts', 'icons'];
+const SERVED = /\.(html|webmanifest|css|js|woff2|png|svg)$/;
+
+const files = [
+  'index.html',
+  'manifest.webmanifest',
+  ...FOLDERS.flatMap(folder =>
+    readdirSync(folder, { recursive: true }).map(name => `${folder}/${name.replaceAll('\\', '/')}`),
+  ),
+]
+  .filter(file => SERVED.test(file))
+  .sort();
+
+const fingerprint = createHash('sha256');
+for (const file of files) fingerprint.update(file).update(readFileSync(file));
+const version = fingerprint.digest('hex').slice(0, 10);
+
+const worker = `// Fichier généré par tools/release.mjs. Ne pas modifier à la main.
+const CACHE = 'grouik-${version}';
+const FILES = ${JSON.stringify(['./', ...files], null, 2)};
+
+// Installation : on télécharge tout, puis on prend la main sans attendre.
+self.addEventListener('install', event => {
+  const fresh = FILES.map(file => new Request(file, { cache: 'reload' }));
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then(cache => cache.addAll(fresh))
+      .then(() => self.skipWaiting()),
+  );
 });
-`);
-console.log(`sw.js : ${files.length} fichiers, version ${id}`);
+
+// Activation : on supprime les anciennes versions.
+self.addEventListener('activate', event => {
+  const isOld = name => name.startsWith('grouik-') && name !== CACHE;
+  event.waitUntil(
+    caches
+      .keys()
+      .then(names => Promise.all(names.filter(isOld).map(name => caches.delete(name))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Requêtes : le cache d'abord, le réseau ensuite.
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  event.respondWith(answer(request));
+});
+
+async function answer(request) {
+  const cache = await caches.open(CACHE);
+  const stored = await cache.match(request, { ignoreSearch: true });
+  if (stored) return stored;
+  if (request.mode === 'navigate') return (await cache.match('./')) ?? fetch(request);
+  return fetch(request);
+}
+`;
+
+writeFileSync('sw.js', worker);
+console.log(`sw.js : ${files.length} fichiers, version ${version}`);

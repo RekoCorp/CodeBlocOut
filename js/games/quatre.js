@@ -1,29 +1,201 @@
-import { h } from '../ui.js';
-import { pig } from '../pig.js';
-export const W = 7, H = 6;
-export const LINES = (() => { const o = []; for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) for (const [y, x] of [[0, 1], [1, 0], [1, 1], [1, -1]]) { const l = [0, 1, 2, 3].map(k => [r + k * y, c + k * x]); if (l.every(([a, b]) => a >= 0 && a < H && b >= 0 && b < W)) o.push(l.map(([a, b]) => a * W + b)); } return o; })();
-export const drop = (b, c) => { for (let r = H - 1; r >= 0; r--) if (!b[r * W + c]) return r * W + c; return -1; };
-export const won = (b, p) => LINES.find(l => l.every(i => b[i] === p));
-function value(b, p) { let s = 0; for (const l of LINES) { let a = 0, o = 0; for (const i of l) b[i] === p ? a++ : b[i] && o++; if (!o) s += [0, 1, 5, 25][a]; else if (!a) s -= [0, 1, 5, 25][o]; } return s; }
-function search(b, p, d, al, be) {
-  if (won(b, 3 - p)) return -1e4 - d; if (!d) return value(b, p); let any = false;
-  for (const c of [3, 2, 4, 1, 5, 0, 6]) { const i = drop(b, c); if (i < 0) continue; any = true; b[i] = p; const v = -search(b, 3 - p, d - 1, -be, -al); b[i] = 0; if (v > al) al = v; if (al >= be) break; } return any ? al : 0;
+/** Quatre groins : aligner quatre cochons, contre l'ordinateur ou à deux. */
+import { h, digitKey, isDialogOpen } from '../ui/dom.js';
+import { pig } from '../art/pig.js';
+import {
+  DUEL_GOALS,
+  DUEL_LEVELS,
+  TWO_PLAYERS,
+  duelPigs,
+  opponent,
+  range,
+  turnLabel,
+} from './common.js';
+
+export const COLS = 7;
+export const ROWS = 6;
+const CELLS = COLS * ROWS;
+const SEARCH_DEPTH = [1, 4, 6]; // coups anticipés par l'ordinateur, selon le niveau
+const CENTRE_FIRST = [3, 2, 4, 1, 5, 0, 6]; // le centre offre plus d'alignements : on l'essaie d'abord
+const VICTORY = 10_000;
+
+// --- Règles --------------------------------------------------------------------------------------
+// `board[index]` vaut 0 (vide), 1 ou 2 (joueur). La ligne 0 est en haut.
+
+/** Les 69 alignements possibles de quatre cases, calculés une fois pour toutes. */
+const LINES = range(CELLS).flatMap(index => {
+  const row = Math.floor(index / COLS);
+  const col = index % COLS;
+  const directions = [
+    [0, 1],
+    [1, 0],
+    [1, 1],
+    [1, -1],
+  ];
+  return directions
+    .map(([dRow, dCol]) => range(4).map(step => [row + step * dRow, col + step * dCol]))
+    .filter(line => line.every(([r, c]) => r < ROWS && c >= 0 && c < COLS))
+    .map(line => line.map(([r, c]) => r * COLS + c));
+});
+
+/** Case où tombe un cochon lâché dans une colonne, ou -1 si elle est pleine. */
+export function landingCell(board, col) {
+  for (let row = ROWS - 1; row >= 0; row--) {
+    if (!board[row * COLS + col]) return row * COLS + col;
+  }
+  return -1;
 }
-export function think(b, p, depth, rng) { let best = -Infinity, out = []; for (const c of [3, 2, 4, 1, 5, 0, 6]) { const i = drop(b, c); if (i < 0) continue; b[i] = p; const v = -search(b, 3 - p, depth - 1, -1e9, 1e9); b[i] = 0; if (v > best) { best = v; out = [c]; } else if (v === best) out.push(c); } return rng.pick(out); }
-export default {
-  id: 'quatre', name: 'Quatre groins', group: 'duel', tag: 'Empile, aligne, fanfaronne.', levels: ['Porcelet', 'Cochon', 'Sanglier', 'À deux'], duo: 3,
-  rules: ['Chacun son tour, on lâche un cochon dans une colonne.', 'Le premier qui en aligne quatre gagne : en ligne, en colonne ou en diagonale.', 'Au clavier : touches 1 à 7.'],
-  goals: [['Bats le Porcelet', r => r.win], ['Bats le Cochon', r => r.win && r.level >= 1], ['Bats le Sanglier', r => r.win && r.level === 2]],
-  mount(root, api) {
-    const b = Array(W * H).fill(0), duo = api.level === 3, who = ['', api.pig.startsWith('gascon') ? 'ouest' : api.pig, 'gascon']; let turn = 1, over = false, lock = false, n = 0;
-    const cells = b.map(() => h('span.slot')), cols = Array.from({ length: W }, (_, c) => h('button.col', { type: 'button', 'aria-label': `Colonne ${c + 1}`, onclick: () => { if (!lock) play(c); } }));
-    const board = h('div.four', h('div.slots', cells), h('div.cols', cols));
-    const say = () => api.stats({ Tour: duo ? (turn === 1 ? 'Joueur 1' : 'Joueur 2') : turn === 1 ? 'À toi' : 'Il réfléchit' });
-    function play(c) {
-      const i = drop(b, c); if (over || i < 0) return; b[i] = turn; n++; cells[i].innerHTML = pig(who[turn]); cells[i].classList.add('p' + turn, 'fall'); cells[i].style.setProperty('--h', (i / W | 0) + 1); api.sfx.tap();
-      const l = won(b, turn); if (l || n === W * H) { over = true; l?.forEach(k => cells[k].classList.add('win')); const win = l ? turn === 1 : null; return api.finish({ win, duo, title: duo && l ? `Joueur ${turn} gagne` : '', text: !l ? 'Grille pleine, égalité.' : duo ? 'La revanche est à un bouton d’ici.' : win ? 'Quatre groins alignés. Il boude.' : 'Il en a aligné quatre avant toi.' }, 1100); }
-      turn = 3 - turn; say(); if (!duo && turn === 2) { lock = true; api.after(420, () => { lock = false; play(think(b, 2, [1, 4, 6][api.level], api.rng)); }); }
+
+export const winningLine = (board, player) =>
+  LINES.find(line => line.every(index => board[index] === player));
+
+// --- Ordinateur ----------------------------------------------------------------------------------
+
+/** Note une position : les alignements encore ouverts comptent d'autant plus qu'ils sont remplis. */
+function evaluate(board, player) {
+  const weights = [0, 1, 5, 25];
+  let score = 0;
+  for (const line of LINES) {
+    let mine = 0;
+    let theirs = 0;
+    for (const index of line) {
+      if (board[index] === player) mine++;
+      else if (board[index]) theirs++;
     }
-    api.on(window, 'keydown', e => { if (/^[1-7]$/.test(e.key) && !lock && !document.querySelector('dialog[open]')) play(e.key - 1); }); say(); root.append(board);
+    if (theirs === 0) score += weights[mine];
+    else if (mine === 0) score -= weights[theirs];
+  }
+  return score;
+}
+
+/**
+ * Recherche négamax avec coupes alpha-bêta : la valeur d'un coup pour moi est l'opposé
+ * de la meilleure réponse adverse. `alpha` et `beta` évitent d'explorer les branches inutiles.
+ */
+function search(board, player, depth, alpha, beta) {
+  if (winningLine(board, opponent(player))) return -VICTORY - depth; // perdre tard vaut mieux
+  if (depth === 0) return evaluate(board, player);
+
+  let canPlay = false;
+  for (const col of CENTRE_FIRST) {
+    const cell = landingCell(board, col);
+    if (cell < 0) continue;
+    canPlay = true;
+    board[cell] = player;
+    const value = -search(board, opponent(player), depth - 1, -beta, -alpha);
+    board[cell] = 0;
+    alpha = Math.max(alpha, value);
+    if (alpha >= beta) break;
+  }
+  return canPlay ? alpha : 0; // grille pleine : égalité
+}
+
+/** Colonne choisie par l'ordinateur. À valeur égale, il tire au sort. */
+export function chooseColumn(board, player, depth, rng) {
+  let bestValue = -Infinity;
+  let bestColumns = [];
+  for (const col of CENTRE_FIRST) {
+    const cell = landingCell(board, col);
+    if (cell < 0) continue;
+    board[cell] = player;
+    const value = -search(board, opponent(player), depth - 1, -Infinity, Infinity);
+    board[cell] = 0;
+    if (value > bestValue) {
+      bestValue = value;
+      bestColumns = [col];
+    } else if (value === bestValue) {
+      bestColumns.push(col);
+    }
+  }
+  return rng.pick(bestColumns);
+}
+
+// --- Jeu -----------------------------------------------------------------------------------------
+
+export default {
+  id: 'quatre',
+  name: 'Quatre groins',
+  group: 'duel',
+  tag: 'Empile, aligne, fanfaronne.',
+  levels: DUEL_LEVELS,
+  rules: [
+    'Chacun son tour, on lâche un cochon dans une colonne.',
+    'Le premier qui en aligne quatre gagne : en ligne, en colonne ou en diagonale.',
+    'Au clavier : touches 1 à 7.',
+  ],
+  goals: DUEL_GOALS,
+
+  mount(root, api) {
+    const twoPlayers = api.level === TWO_PLAYERS;
+    const pigs = duelPigs(api.pig);
+    const board = Array(CELLS).fill(0);
+    let player = 1;
+    let thinking = false;
+    let over = false;
+
+    const slots = board.map(() => h('span.slot'));
+    // Une bande cliquable par colonne, posée par-dessus les cases.
+    const columns = range(COLS).map(col =>
+      h('button.col', { type: 'button', onclick: () => playerDrops(col) }),
+    );
+
+    function playerDrops(col) {
+      if (!thinking) drop(col);
+    }
+
+    function drop(col) {
+      const cell = landingCell(board, col);
+      if (over || cell < 0) return;
+      board[cell] = player;
+      slots[cell].innerHTML = pig(pigs[player]);
+      slots[cell].classList.add(`p${player}`, 'fall');
+      slots[cell].style.setProperty('--h', Math.floor(cell / COLS) + 1); // hauteur de chute
+      api.sfx.tap();
+
+      const line = winningLine(board, player);
+      if (line || board.every(Boolean)) {
+        finish(line);
+        return;
+      }
+      player = opponent(player);
+      draw();
+      if (!twoPlayers && player === 2) computerPlays();
+    }
+
+    function computerPlays() {
+      thinking = true;
+      api.after(420, () => {
+        thinking = false;
+        drop(chooseColumn(board, 2, SEARCH_DEPTH[api.level], api.rng));
+      });
+    }
+
+    function finish(line) {
+      over = true;
+      draw();
+      line?.forEach(index => slots[index].classList.add('win'));
+      const win = line ? player === 1 : null;
+      let text = 'Grille pleine, égalité.';
+      if (line && twoPlayers) text = 'La revanche est à un bouton d’ici.';
+      else if (win) text = 'Quatre groins alignés. Il boude.';
+      else if (line) text = 'Il en a aligné quatre avant toi.';
+      const title = twoPlayers && line ? `Joueur ${player} gagne` : '';
+      api.finish({ win, duo: twoPlayers, title, text }, 1100);
+    }
+
+    function draw() {
+      api.stats({ Tour: over ? 'Terminé' : turnLabel(player, twoPlayers) });
+      columns.forEach((column, col) => {
+        const pigsInColumn = range(ROWS).filter(row => board[row * COLS + col]).length;
+        column.setAttribute('aria-label', `Colonne ${col + 1}, ${pigsInColumn} sur ${ROWS}`);
+      });
+    }
+
+    api.on(window, 'keydown', event => {
+      const digit = digitKey(event);
+      if (digit >= 1 && digit <= COLS && !isDialogOpen()) playerDrops(digit - 1);
+    });
+
+    draw();
+    root.append(h('div.four', h('div.slots', slots), h('div.cols', columns)));
   },
 };

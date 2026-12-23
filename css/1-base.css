@@ -1,0 +1,213 @@
+/*
+ * 1. BASE : polices, couleurs, réglages généraux et en-tête.
+ *
+ * Les quatre feuilles sont chargées dans l'ordre de leur numéro.
+ *   1-base      ce fichier
+ *   2-pages     accueil, boutons, carnet, troupeau, réglages
+ *   3-games     écran de jeu et plateaux
+ *   4-effects   bêtises, explosions, intro, fenêtres et messages
+ */
+
+@font-face {
+  font-family: Chango;
+  src: url(../fonts/chango.woff2) format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Bricolage;
+  src: url(../fonts/bricolage.woff2) format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/*
+ * Couleurs. Tout le site utilise ces variables : on change de thème en les redéfinissant.
+ *   --bg fond (la peau du cochon)   --ink texte          --soft texte secondaire
+ *   --panel cartes                  --panel2 creux       --snout, --ear groin et oreilles
+ *   --act boutons et sélection      --on-act texte posé dessus   --sun accent jaune
+ */
+:root {
+  color-scheme: light;
+  --bg: #f5afbd;
+  --ink: #35151f;
+  --soft: #6b3443;
+  --panel: #ffe6e9;
+  --panel2: #fbcbd4;
+  --snout: #e58799;
+  --ear: #e8909f;
+  --mud: #6d3f2c;
+  --act: #24593a;
+  --on-act: #fff;
+  --sun: #f2c230;
+  --danger: #a32030;
+  --pad: clamp(14px, 4vw, 32px);
+}
+:root[data-theme='nuit'] {
+  color-scheme: dark;
+  --bg: #2a1420;
+  --ink: #ffe3e6;
+  --soft: #dba9b5;
+  --panel: #40202e;
+  --panel2: #5a2f3f;
+  --snout: #a3576a;
+  --ear: #4d2535;
+  --act: #8fd19e;
+  --on-act: #10241a;
+  --danger: #ff9aa2;
+}
+
+/* Réglages généraux */
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  color: var(--ink);
+  background: var(--bg);
+  font:
+    500 1rem/1.5 Bricolage,
+    system-ui,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: calc(74px + env(safe-area-inset-bottom));
+}
+h1,
+h2,
+.logo {
+  font-family: Chango, Bricolage, sans-serif;
+  font-weight: 400;
+  line-height: 1.12;
+  margin: 0;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+}
+h2 {
+  font-size: 1.3rem;
+}
+p {
+  margin: 0;
+  max-width: 62ch;
+}
+a {
+  color: inherit;
+}
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+main:focus {
+  outline: 0;
+}
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: 10px;
+  top: 10px;
+  z-index: 9;
+  background: var(--panel);
+  padding: 10px;
+}
+/* barre */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) var(--pad) 8px;
+  position: relative;
+  z-index: 3;
+}
+.logo {
+  font-size: 1.6rem;
+  text-decoration: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.purse {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  text-decoration: none;
+  background: var(--panel);
+  border-radius: 99px;
+  padding: 6px 14px 6px 8px;
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+.purse span {
+  width: 26px;
+}
+nav {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  background: var(--panel);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  z-index: 5;
+}
+nav a {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 6px 2px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+nav a span {
+  width: 24px;
+}
+nav a[aria-current] {
+  background: var(--act);
+  color: var(--on-act);
+}
+.playing nav {
+  display: none;
+}
+.playing {
+  padding-bottom: env(safe-area-inset-bottom);
+}

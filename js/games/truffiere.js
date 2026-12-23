@@ -1,46 +1,173 @@
-import { h, grid } from '../ui.js';
-import { mole, truffle } from '../pig.js';
-export const around = (i, w, H) => { const r = Math.floor(i / w), c = i % w, o = []; for (let y = r - 1; y <= r + 1; y++) for (let x = c - 1; x <= c + 1; x++) if ((y !== r || x !== c) && y >= 0 && y < H && x >= 0 && x < w) o.push(y * w + x); return o; };
-export function bury(w, H, n, safe, rng) {
-  const keep = new Set([safe, ...around(safe, w, H)]);
-  return new Set(rng.shuffle([...Array(w * H).keys()].filter(i => !keep.has(i))).slice(0, n));
+/** Truffière : un démineur. On creuse partout sans réveiller les taupes. */
+import { h } from '../ui/dom.js';
+import { grid } from '../ui/board.js';
+import { mole, truffle } from '../art/pig.js';
+import { range } from './common.js';
+
+const FIELDS = [
+  { cols: 9, rows: 9, moles: 10 },
+  { cols: 10, rows: 13, moles: 22 },
+  { cols: 12, rows: 16, moles: 38 },
+];
+
+// --- Règles --------------------------------------------------------------------------------------
+
+/** Les 8 cases autour d'une case (moins sur les bords). */
+export function neighbours8(index, cols, rows) {
+  const row = Math.floor(index / cols);
+  const col = index % cols;
+  const found = [];
+  for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++) {
+    for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++) {
+      if (r !== row || c !== col) found.push(r * cols + c);
+    }
+  }
+  return found;
 }
-const SIZES = [[9, 9, 10], [10, 13, 22], [12, 16, 38]];
+
+/** Cache les taupes en épargnant la première case creusée et ses voisines. */
+export function hideMoles({ cols, rows, moles }, firstDig, rng) {
+  const safe = new Set([firstDig, ...neighbours8(firstDig, cols, rows)]);
+  const candidates = range(cols * rows).filter(index => !safe.has(index));
+  return new Set(rng.shuffle(candidates).slice(0, moles));
+}
+
+// --- Jeu -----------------------------------------------------------------------------------------
+
 export default {
-  id: 'truffiere', name: 'Truffière', group: 'cogiter', tag: 'Creuse partout, sauf sur les taupes.', daily: 1,
-  levels: ['Jardin', 'Verger', 'Forêt'], score: 'temps',
-  rules: ['Le chiffre d’une case creusée dit combien de taupes dorment dans les 8 cases voisines.', 'Appui long, clic droit ou outil Piquet : tu marques une taupe.', 'Touche un chiffre dont tous les piquets sont posés pour creuser autour.', 'Le premier coup de groin est toujours sans danger.'],
-  goals: [['Nettoie le Jardin', r => r.win], ['Nettoie le Verger', r => r.win && r.level >= 1], ['Nettoie la Forêt', r => r.win && r.level === 2]],
+  id: 'truffiere',
+  name: 'Truffière',
+  group: 'cogiter',
+  tag: 'Creuse partout, sauf sur les taupes.',
+  daily: 1,
+  levels: ['Jardin', 'Verger', 'Forêt'],
+  score: 'temps',
+  rules: [
+    'Le chiffre d’une case creusée dit combien de taupes dorment dans les 8 cases voisines.',
+    'Appui long, clic droit ou outil Piquet : tu marques une taupe.',
+    'Touche un chiffre dont tous les piquets sont posés pour creuser autour.',
+    'Le premier coup de groin est toujours sans danger.',
+  ],
+  goals: [
+    ['Nettoie le Jardin', result => result.win],
+    ['Nettoie le Verger', result => result.win && result.level >= 1],
+    ['Nettoie la Forêt', result => result.win && result.level === 2],
+  ],
+
   mount(root, api) {
-    const [w, H, n] = SIZES[api.level], open = new Set(), flags = new Set(); let bad, over = false, flagging = false;
-    const g = grid(api, { rows: H, cols: w, cls: 'dig', label: 'Terrain à creuser', make: (b, i) => b.setAttribute('aria-label', `Case ${i + 1}, non creusée`), onTap: i => flagging ? flag(i) : dig(i), onAlt: flag });
-    const tool = h('button.btn.soft', { type: 'button', 'aria-pressed': 'false', onclick: () => { flagging = !flagging; tool.setAttribute('aria-pressed', flagging); tool.textContent = flagging ? 'Outil : piquet' : 'Outil : groin'; } }, 'Outil : groin');
-    const stat = () => api.stats({ Taupes: n - flags.size });
-    function flag(i) {
-      if (over || open.has(i)) return;
-      flags.has(i) ? flags.delete(i) : flags.add(i); api.sfx.tap(); api.buzz(15);
-      g.cells[i].classList.toggle('flag', flags.has(i)); g.cells[i].setAttribute('aria-label', flags.has(i) ? 'Piquet' : 'Non creusée'); stat();
+    const field = FIELDS[api.level];
+    const { cols, rows } = field;
+    const around = index => neighbours8(index, cols, rows);
+
+    const dug = new Set();
+    const stakes = new Set(); // piquets posés par le joueur
+    let moles = null; // cachées au premier coup seulement
+    let over = false;
+    let stakeMode = false;
+
+    const board = grid(api, {
+      rows,
+      cols,
+      cls: 'dig',
+      label: 'Terrain à creuser',
+      setup: (cell, index) => cell.setAttribute('aria-label', cellLabel(index, 'non creusée')),
+      onTap: index => (stakeMode ? toggleStake(index) : dig(index)),
+      onAlt: toggleStake,
+    });
+
+    const tool = h('button.btn.soft', { type: 'button', 'aria-pressed': 'false' }, 'Outil : groin');
+    tool.addEventListener('click', () => {
+      stakeMode = !stakeMode;
+      tool.setAttribute('aria-pressed', String(stakeMode));
+      tool.textContent = stakeMode ? 'Outil : piquet' : 'Outil : groin';
+    });
+
+    function cellLabel(index, state) {
+      return `Ligne ${Math.floor(index / cols) + 1}, colonne ${(index % cols) + 1}, ${state}`;
     }
-    function dig(i) {
-      if (over || flags.has(i)) return;
-      if (!bad) { bad = bury(w, H, n, i, api.rng); api.clock.start(); }
-      let todo = [i];
-      if (open.has(i)) { const a = around(i, w, H); if (a.filter(k => bad.has(k)).length !== a.filter(k => flags.has(k)).length) return; todo = a.filter(k => !flags.has(k)); }
-      while (todo.length) {
-        const k = todo.pop(); if (open.has(k) || flags.has(k)) continue;
-        if (bad.has(k)) return end(false, k);
-        open.add(k); const a = around(k, w, H), c = a.filter(x => bad.has(x)).length, b = g.cells[k];
-        b.classList.add('open', 'n' + c); b.textContent = c || ''; b.setAttribute('aria-label', c ? `${c} taupe${c > 1 ? 's' : ''} autour` : 'Vide');
-        if (!c) todo.push(...a);
+
+    const showCount = () => api.stats({ Taupes: field.moles - stakes.size });
+
+    function toggleStake(index) {
+      if (over || dug.has(index)) return;
+      const planted = !stakes.has(index);
+      if (planted) stakes.add(index);
+      else stakes.delete(index);
+      board.cells[index].classList.toggle('flag', planted);
+      board.cells[index].setAttribute(
+        'aria-label',
+        cellLabel(index, planted ? 'piquet' : 'non creusée'),
+      );
+      api.sfx.tap();
+      api.buzz(15);
+      showCount();
+    }
+
+    function dig(index) {
+      if (over || stakes.has(index)) return;
+      if (!moles) {
+        moles = hideMoles(field, index, api.rng);
+        api.clock.start();
       }
-      api.sfx.tap(); if (open.size === w * H - n) end(true);
+
+      let toDig = [index];
+      if (dug.has(index)) {
+        // Toucher un chiffre : on creuse autour, si le compte de piquets est bon.
+        const near = around(index);
+        const molesNear = near.filter(i => moles.has(i)).length;
+        const stakesNear = near.filter(i => stakes.has(i)).length;
+        if (molesNear !== stakesNear) return;
+        toDig = near;
+      }
+
+      while (toDig.length) {
+        const current = toDig.pop();
+        if (dug.has(current) || stakes.has(current)) continue;
+        if (moles.has(current)) {
+          finish(false, current);
+          return;
+        }
+        // Aucune taupe autour : on ouvre aussi les voisines, de proche en proche.
+        if (open(current) === 0) toDig.push(...around(current));
+      }
+      api.sfx.tap();
+      if (dug.size === cols * rows - field.moles) finish(true);
     }
-    function end(win, k) {
-      over = true; api.clock.stop();
-      for (const b of bad) { g.cells[b].innerHTML = win ? truffle() : mole(); g.cells[b].classList.remove('flag'); g.cells[b].classList.add(win ? 'open' : 'mole'); }
-      if (k != null) g.cells[k].classList.add('hit');
-      api.finish({ win, score: api.clock.value, text: win ? 'Toutes les truffes sont à toi, et les taupes ronflent encore.' : 'Tu as réveillé une taupe. Elle n’est pas du matin.' }, 700);
+
+    /** Ouvre une case et renvoie le nombre de taupes voisines. */
+    function open(index) {
+      dug.add(index);
+      const count = around(index).filter(i => moles.has(i)).length;
+      const cell = board.cells[index];
+      cell.classList.add('open', `n${count}`);
+      cell.textContent = count || '';
+      cell.setAttribute('aria-label', cellLabel(index, `${count || 'aucune'} taupe autour`));
+      return count;
     }
-    stat(); root.append(g.el, h('div.tools', tool));
+
+    function finish(win, wokenMole) {
+      over = true;
+      api.clock.stop();
+      for (const index of moles) {
+        const cell = board.cells[index];
+        cell.classList.remove('flag');
+        cell.classList.add(win ? 'open' : 'mole');
+        cell.innerHTML = win ? truffle() : mole();
+      }
+      if (!win) board.cells[wokenMole].classList.add('hit');
+      api.finish(
+        {
+          win,
+          score: api.clock.value,
+          text: win
+            ? 'Toutes les truffes sont à toi, et les taupes ronflent encore.'
+            : 'Tu as réveillé une taupe. Elle n’est pas du matin.',
+        },
+        700,
+      );
+    }
+
+    showCount();
+    root.append(board.el, h('div.tools', tool));
   },
 };

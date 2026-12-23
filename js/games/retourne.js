@@ -1,31 +1,227 @@
-import { grid } from '../ui.js';
-import { pig } from '../pig.js';
-export const flips = (b, i, p) => { if (b[i]) return []; const o = [], r = i / 8 | 0, c = i % 8; for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) if (x || y) { const l = []; let R = r + y, C = c + x; while (R >= 0 && R < 8 && C >= 0 && C < 8 && b[R * 8 + C] === 3 - p) { l.push(R * 8 + C); R += y; C += x; } if (l.length && R >= 0 && R < 8 && C >= 0 && C < 8 && b[R * 8 + C] === p) o.push(...l); } return o; };
-export const moves = (b, p) => b.flatMap((v, i) => !v && flips(b, i, p).length ? [i] : []);
-export const put = (b, i, p) => { const n = [...b]; for (const k of flips(b, i, p)) n[k] = p; n[i] = p; return n; };
-export const first = () => { const b = Array(64).fill(0); b[27] = b[36] = 2; b[28] = b[35] = 1; return b; };
-const Q = [100, -20, 10, 5, -20, -50, -2, -2, 10, -2, 1, 1, 5, -2, 1, 0], P = Array.from({ length: 64 }, (_, i) => { let r = i / 8 | 0, c = i % 8; if (r > 3) r = 7 - r; if (c > 3) c = 7 - c; return Q[r * 4 + c]; });
-const count = (b, p) => b.filter(x => x === p).length;
-function search(b, p, d, al, be, passed) {
-  const m = moves(b, p); if (!m.length) return passed ? 1e3 * (count(b, p) - count(b, 3 - p)) : -search(b, 3 - p, d, -be, -al, true);
-  if (d <= 0) { let s = 0; for (let i = 0; i < 64; i++) if (b[i]) s += b[i] === p ? P[i] : -P[i]; return s + 4 * (m.length - moves(b, 3 - p).length); }
-  for (const i of m) { const v = -search(put(b, i, p), 3 - p, d - 1, -be, -al, false); if (v > al) al = v; if (al >= be) break; } return al;
+/** Propre ou sale : encadrer les cochons adverses pour les faire changer de camp. */
+import { grid } from '../ui/board.js';
+import { pig } from '../art/pig.js';
+import { DUEL_GOALS, DUEL_LEVELS, TWO_PLAYERS, opponent, range } from './common.js';
+
+const SIZE = 8;
+const MUDDY = 1; // joueur 1
+const CLEAN = 2; // joueur 2 ou ordinateur
+const SEARCH_DEPTH = [0, 1, 3]; // au niveau 0, l'ordinateur joue au hasard
+
+// --- Règles --------------------------------------------------------------------------------------
+// `board[index]` vaut 0 (vide), MUDDY ou CLEAN.
+
+const DIRECTIONS = [
+  [-1, -1],
+  [-1, 0],
+  [-1, 1],
+  [0, -1],
+  [0, 1],
+  [1, -1],
+  [1, 0],
+  [1, 1],
+];
+
+export function startingBoard() {
+  const board = Array(SIZE * SIZE).fill(0);
+  board[27] = board[36] = CLEAN;
+  board[28] = board[35] = MUDDY;
+  return board;
 }
-export function think(b, p, lv, rng) { const m = moves(b, p); if (!lv) return rng.pick(m); let best = -Infinity, out = m[0]; for (const i of rng.shuffle(m)) { const v = -search(put(b, i, p), 3 - p, lv === 1 ? 1 : 3, -1e9, 1e9, false); if (v > best) { best = v; out = i; } } return out; }
-export default {
-  id: 'retourne', name: 'Propre ou sale', group: 'duel', tag: 'Salis les cochons d’en face avant d’être lavé.', levels: ['Porcelet', 'Cochon', 'Sanglier', 'À deux'], duo: 3,
-  rules: ['Tu joues les cochons boueux. Encadre une file de cochons propres : ils deviennent boueux à leur tour.', 'Chaque coup doit en retourner au moins un. Sinon, on passe.', 'À la fin, le camp le plus nombreux gagne. Les coins ne se retournent jamais.'],
-  goals: [['Bats le Porcelet', r => r.win], ['Bats le Cochon', r => r.win && r.level >= 1], ['Bats le Sanglier', r => r.win && r.level === 2]],
-  mount(root, api) {
-    let b = first(), turn = 1, over = false, lock = false, old = []; const duo = api.level === 3;
-    const g = grid(api, { rows: 8, cols: 8, cls: 'flip', label: 'Pré', onTap: i => { if (!lock && !over && flips(b, i, turn).length) play(i); else if (!lock && !over && !b[i]) api.buzz(20); } });
-    function play(i) { b = put(b, i, turn); api.sfx.tap(); next(); }
-    function next() {
-      turn = 3 - turn; if (!moves(b, turn).length) { turn = 3 - turn; if (!moves(b, turn).length) return end(); api.toast(duo ? 'Aucun coup possible : le tour passe.' : turn === 1 ? 'Il ne peut pas jouer, encore à toi.' : 'Tu ne peux pas jouer, il continue.'); }
-      draw(); if (!duo && turn === 2) { lock = true; api.after(550, () => { lock = false; play(think(b, 2, api.level, api.rng)); }); }
+
+/** Cochons retournés si `player` joue sur cette case. Liste vide : coup interdit. */
+export function flippedBy(board, index, player) {
+  if (board[index]) return [];
+  const flipped = [];
+  for (const [dRow, dCol] of DIRECTIONS) {
+    const line = [];
+    let row = Math.floor(index / SIZE) + dRow;
+    let col = (index % SIZE) + dCol;
+    while (row >= 0 && row < SIZE && col >= 0 && col < SIZE) {
+      const place = row * SIZE + col;
+      if (board[place] === player) {
+        flipped.push(...line); // la file est bien encadrée
+        break;
+      }
+      if (!board[place]) break;
+      line.push(place);
+      row += dRow;
+      col += dCol;
     }
-    function end() { over = true; draw(); const a = count(b, 1), c = count(b, 2), win = a === c ? null : a > c; api.finish({ win, duo, title: duo && win !== null ? `Les ${win ? 'boueux' : 'propres'} gagnent` : '', text: `${a} boueux contre ${c} propres.` }, 700); }
-    function draw() { const m = over || (!duo && turn === 2) ? [] : moves(b, turn); g.cells.forEach((c, i) => { if (b[i] !== old[i]) { c.innerHTML = b[i] ? pig('ouest', { mud: b[i] === 1 }) : ''; c.classList.toggle('mud', b[i] === 1); c.classList.toggle('neat', b[i] === 2); } c.classList.toggle('target', m.includes(i)); c.setAttribute('aria-label', `${'ABCDEFGH'[i % 8]}${(i / 8 | 0) + 1} ${['vide', 'boueux', 'propre'][b[i]]}`); }); old = b; api.stats({ Boueux: count(b, 1), Propres: count(b, 2), Tour: turn === 1 ? 'Boueux' : 'Propres' }); }
-    draw(); root.append(g.el);
+  }
+  return flipped;
+}
+
+export const legalMoves = (board, player) =>
+  range(board.length).filter(index => flippedBy(board, index, player).length > 0);
+
+export function play(board, index, player) {
+  const next = [...board];
+  for (const flipped of [index, ...flippedBy(board, index, player)]) next[flipped] = player;
+  return next;
+}
+
+const count = (board, player) => board.filter(owner => owner === player).length;
+
+// --- Ordinateur ----------------------------------------------------------------------------------
+
+/**
+ * Valeur de chaque case. Les coins sont imprenables, donc précieux. Leurs voisines sont
+ * dangereuses, car elles offrent le coin à l'adversaire. Un quart suffit : le reste est symétrique.
+ */
+const QUARTER = [
+  [100, -20, 10, 5],
+  [-20, -50, -2, -2],
+  [10, -2, 1, 1],
+  [5, -2, 1, 0],
+];
+const CELL_VALUES = range(SIZE * SIZE).map(index => {
+  const mirror = value => Math.min(value, SIZE - 1 - value);
+  return QUARTER[mirror(Math.floor(index / SIZE))][mirror(index % SIZE)];
+});
+
+function evaluate(board, player) {
+  let score = 0;
+  board.forEach((owner, index) => {
+    if (owner) score += owner === player ? CELL_VALUES[index] : -CELL_VALUES[index];
+  });
+  // Avoir plus de choix que l'adversaire est aussi un avantage.
+  const mobility = legalMoves(board, player).length - legalMoves(board, opponent(player)).length;
+  return score + 4 * mobility;
+}
+
+/** Négamax avec coupes alpha-bêta (voir quatre.js pour le principe). */
+function search(board, player, depth, alpha, beta, justPassed = false) {
+  const moves = legalMoves(board, player);
+  if (!moves.length) {
+    if (justPassed) return 1000 * (count(board, player) - count(board, opponent(player)));
+    return -search(board, opponent(player), depth, -beta, -alpha, true);
+  }
+  if (depth === 0) return evaluate(board, player);
+  for (const move of moves) {
+    const next = play(board, move, player);
+    alpha = Math.max(alpha, -search(next, opponent(player), depth - 1, -beta, -alpha));
+    if (alpha >= beta) break;
+  }
+  return alpha;
+}
+
+export function chooseMove(board, player, strength, rng) {
+  const moves = rng.shuffle(legalMoves(board, player));
+  if (strength === 0) return moves[0];
+  let best = { move: moves[0], value: -Infinity };
+  for (const move of moves) {
+    const next = play(board, move, player);
+    const value = -search(next, opponent(player), SEARCH_DEPTH[strength], -Infinity, Infinity);
+    if (value > best.value) best = { move, value };
+  }
+  return best.move;
+}
+
+// --- Jeu -----------------------------------------------------------------------------------------
+
+export default {
+  id: 'retourne',
+  name: 'Propre ou sale',
+  group: 'duel',
+  tag: 'Salis les cochons d’en face avant d’être lavé.',
+  levels: DUEL_LEVELS,
+  rules: [
+    'Tu joues les cochons boueux. Encadre une file de cochons propres : ils deviennent boueux à leur tour.',
+    'Chaque coup doit en retourner au moins un. Sinon, on passe.',
+    'À la fin, le camp le plus nombreux gagne. Les coins ne se retournent jamais.',
+  ],
+  goals: DUEL_GOALS,
+
+  mount(root, api) {
+    const twoPlayers = api.level === TWO_PLAYERS;
+    let board = startingBoard();
+    let drawn = []; // dernier plateau affiché, pour ne redessiner que ce qui change
+    let player = MUDDY;
+    let thinking = false;
+    let over = false;
+
+    const field = grid(api, {
+      rows: SIZE,
+      cols: SIZE,
+      cls: 'flip',
+      label: 'Pré',
+      onTap(index) {
+        if (over || thinking || board[index]) return;
+        if (flippedBy(board, index, player).length) playMove(index);
+        else api.buzz(20); // coup interdit
+      },
+    });
+
+    function playMove(index) {
+      board = play(board, index, player);
+      api.sfx.tap();
+      player = opponent(player);
+
+      if (!legalMoves(board, player).length) {
+        player = opponent(player);
+        if (!legalMoves(board, player).length) {
+          finish();
+          return;
+        }
+        api.toast(passMessage());
+      }
+      draw();
+      if (!twoPlayers && player === CLEAN) computerPlays();
+    }
+
+    /** `player` est déjà celui qui rejoue : c'est l'autre qui passe. */
+    function passMessage() {
+      if (twoPlayers) return 'Aucun coup possible : le tour passe.';
+      return player === MUDDY
+        ? 'Il ne peut pas jouer, encore à toi.'
+        : 'Tu ne peux pas jouer, il continue.';
+    }
+
+    function computerPlays() {
+      thinking = true;
+      api.after(550, () => {
+        thinking = false;
+        playMove(chooseMove(board, CLEAN, api.level, api.rng));
+      });
+    }
+
+    function finish() {
+      over = true;
+      draw();
+      const muddy = count(board, MUDDY);
+      const clean = count(board, CLEAN);
+      const win = muddy === clean ? null : muddy > clean;
+      const title = twoPlayers && win !== null ? `Les ${win ? 'boueux' : 'propres'} gagnent` : '';
+      const text = `${muddy} boueux contre ${clean} propres.`;
+      api.finish({ win, duo: twoPlayers, title, text }, 700);
+    }
+
+    function draw() {
+      const playerCanTap = !over && (twoPlayers || player === MUDDY);
+      const targets = playerCanTap ? legalMoves(board, player) : [];
+      field.cells.forEach((cell, index) => {
+        const owner = board[index];
+        if (owner !== drawn[index]) {
+          cell.innerHTML = owner ? pig('ouest', { mud: owner === MUDDY }) : '';
+          cell.classList.toggle('mud', owner === MUDDY);
+          cell.classList.toggle('neat', owner === CLEAN);
+        }
+        const isTarget = targets.includes(index);
+        cell.classList.toggle('target', isTarget);
+        const place = `${'ABCDEFGH'[index % SIZE]}${Math.floor(index / SIZE) + 1}`;
+        const content = ['vide', 'boueux', 'propre'][owner];
+        cell.setAttribute('aria-label', `${place}, ${content}${isTarget ? ', jouable' : ''}`);
+      });
+      drawn = board;
+      api.stats({
+        Boueux: count(board, MUDDY),
+        Propres: count(board, CLEAN),
+        Tour: over ? 'Terminé' : player === MUDDY ? 'Boueux' : 'Propres',
+      });
+    }
+
+    draw();
+    root.append(field.el);
   },
 };

@@ -16,28 +16,39 @@ En bonus, la Foire : un classement truqué, une boutique qui ne vend rien et des
 
 ## Lancer
 
+Il faut Python 3 pour le serveur local et Node.js 20 ou plus pour les tests. Il n'y a rien à installer.
+
 ```sh
-npm start        # http://localhost:8080
-npm test         # logique des jeux
-npm run release  # régénère sw.js, à faire avant chaque mise en ligne
+npm start        # ouvre http://localhost:8080
+npm test         # vérifie le cœur du site et les règles des jeux
+npm run release  # prépare la mise en ligne, à faire avant chaque envoi
+```
+
+## Comprendre le code
+
+Tout est expliqué dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) : par où commencer, le rôle de chaque dossier, et comment ajouter un jeu.
+
+```
+index.html      la seule page du site
+js/main.js      point d'entrée
+js/core         sauvegarde, hasard, récompenses, sons
+js/ui           éléments, commandes, effets
+js/art          dessins des cochons
+js/pages        accueil, carnet, troupeau, foire, réglages, écran de jeu
+js/features     intro, bêtises, installation, mises à jour
+js/games        un fichier par jeu
+css             quatre feuilles numérotées
+tests           tests automatiques
 ```
 
 ## Mettre en ligne
 
-Sur GitHub : Settings → Pages → Deploy from a branch → `main`, dossier `/ (root)`.
+Lance `npm run release`, puis envoie sur `main`. GitHub Pages publie en quelques minutes.
 
-## Ajouter un jeu
-
-1. Crée `js/games/mon-jeu.js` avec `id`, `name`, `group`, `tag`, `levels`, `rules`, `goals` (3 missions) et `mount(root, api)`.
-2. Déclare-le dans `js/games/index.js` et dessine sa vignette dans `js/icons.js`.
-3. Teste sa logique dans `tests/`, puis lance `npm run release`.
-
-`api` fournit le hasard à graine, le chrono, les sons et `finish()`. Passe par `api.on`, `api.after` et `api.frame` : tout est nettoyé quand on quitte le jeu.
-
-Pour les explosions : `boom()` et `shake()` dans `js/fx.js`. Les animations se coupent si l'appareil demande moins de mouvement.
+Premier réglage : Settings → Pages → Deploy from a branch → `main`, dossier `/ (root)`.
 
 ## Données
 
-La progression reste dans le navigateur (`localStorage`). Réglages permet de l'exporter et de l'importer.
+La progression reste dans le navigateur du joueur. La page Réglages permet de l'exporter et de l'importer. Le site n'envoie rien et n'utilise pas de cookies.
 
-Polices Chango et Bricolage Grotesque, licence SIL OFL (voir `fonts/`).
+Polices Chango et Bricolage Grotesque, sous licence SIL OFL (voir `fonts/`).
