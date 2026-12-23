@@ -6,6 +6,7 @@ import { sfx, buzz } from './sound.js';
 import { boom, boomAt, shake, rain } from './fx.js';
 import { foire } from './foire.js';
 import { news, alive, clearGags, initGags } from './gags.js';
+import { install, installCard, standalone, watchInstall } from './installer.js';
 import { intro, slogan } from './intro.js';
 import { icon } from './icons.js';
 import { GAMES, GROUPS, PAY, better } from './games/index.js';
@@ -27,14 +28,6 @@ function bar(route) {
     h('a.purse', { href: '#/troupeau', 'aria-label': plural(store.data.truffes, 'truffe') }, h('span', { svg: truffle() }), String(store.data.truffes)));
 }
 
-let installer;
-const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-async function install() {
-  if (installer) { installer.prompt(); await installer.userChoice; installer = null; route(); return; }
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const d = modal('sheet', h('h2', 'Installer Grouik'), h('p', ios ? 'Dans Safari, touche le bouton Partager, puis « Sur l’écran d’accueil ».' : 'Ouvre le menu de ton navigateur, puis choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».'), h('button.btn', { onclick: () => d.close() }, 'Compris'));
-}
-
 const QUIPS = {
   win: ['Ton cochon exige désormais qu’on le vouvoie.', 'Un jambon de Bayonne a été ouvert en ton honneur. Par un végétarien, mais l’intention y est.', 'La ferme entière applaudit. Surtout les canards.', 'Même le piment d’Espelette te trouve piquant.', 'On va encadrer ta souris. Ou ton pouce.'],
   lose: ['Ton cochon regarde ailleurs, par politesse.', 'Rien de grave. Le tracteur aussi cale au démarrage.', 'On dira que c’était le vent.', 'Le conseil de la ferme a voté : tu peux recommencer.', 'Même le jambon a sué.'],
@@ -52,8 +45,7 @@ function home() {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) face.addEventListener('pointermove', e => pupils.forEach(p => { const r = p.parentNode.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); p.style.transform = `translate(${Math.cos(a) * 26}%,${Math.sin(a) * 26}%)`; }));
   alive(face, eyes);
   const card = g => { const n = g.goals.filter((_, i) => s.done[`${g.id}.${i}`]).length; return h('a.card', { href: '#/jeu/' + g.id }, h('span.pic', { svg: icon(g.id) }), h('strong', g.name), h('span.tag', g.tag), h('span.dots', { 'aria-label': `${n} mission${n > 1 ? 's' : ''} sur 3` }, [0, 1, 2].map(i => h('i' + (i < n ? '.on' : ''))))); };
-  view.replaceChildren(face, h('div.wrap', news(), chat(), !standalone() && h('div.install', h('p', 'Garde Grouik sur ton écran d’accueil. Il marche aussi sans réseau.'), h('button.btn', { type: 'button', onclick: install }, 'Installer l’app')),
-    Object.entries(GROUPS).map(([k, t]) => h('section', h('h2', t), h('div.cards', GAMES.filter(g => g.group === k).map(card)))),
+  view.replaceChildren(face, h('div.wrap', installCard(), news(), chat(), Object.entries(GROUPS).map(([k, t]) => h('section', h('h2', t), h('div.cards', GAMES.filter(g => g.group === k).map(card)))),
     nb && h('a.next', { href: '#/troupeau' }, h('span.shade', { svg: pig(nb) }), h('span', `Encore ${plural(nb.at - s.truffes, 'truffe')} avant l’arrivée d’un nouveau cochon.`)), h('footer', h('p', h('strong', 'Grouik est un jeu et une blague.'), ' Gratuit, sans pub, sans compte. Aucun vrai cochon, beaucoup de faux caca.'))));
 }
 
@@ -81,7 +73,7 @@ function reglages() {
   view.replaceChildren(h('div.wrap.narrow', h('h1', 'Réglages'), h('label.row', h('span', 'Ton nom au classement'), h('input.name', { maxlength: 20, value: s0.name, placeholder: 'Toi', autocomplete: 'off', onchange: e => { s0.name = e.target.value.trim(); store.save(); } })), sw('sound', 'Sons'), sw('vibrate', 'Vibrations'),
     h('label.row', h('span', 'Apparence'), h('select', { onchange: e => { s.theme = e.target.value; store.save(); theme(); } }, [['auto', 'Comme l’appareil'], ['jour', 'Jour'], ['nuit', 'Nuit']].map(([v, t]) => h('option', { value: v, selected: s.theme === v }, t)))),
     h('h2', 'Sauvegarde'), h('p', 'Ta progression reste sur cet appareil. Exporte-la pour la passer du téléphone au PC.'), h('div.tools', h('button.btn', { type: 'button', onclick: save }, 'Exporter'), h('button.btn.soft', { type: 'button', onclick: () => file.click() }, 'Importer'), file, h('button.btn.soft', { type: 'button', onclick: wipe }, 'Tout effacer')),
-    !standalone() && [h('h2', 'Application'), h('button.btn', { type: 'button', onclick: install }, 'Installer l’app')]));
+    !standalone() && [h('h2', 'Application'), h('button.btn', { type: 'button', onclick: () => install() }, 'Installer l’app')]));
 }
 
 let stop = () => {};
@@ -140,8 +132,7 @@ function route() {
   document.title = (p === 'jeu' && g ? g.name + ', ' : '') + 'Grouik'; scrollTo(0, 0); 
 }
 addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true }); });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
-addEventListener('appinstalled', () => { installer = null; toast('Grouik est installé.'); route(); });
+watchInstall(route);
 initGags(); theme(); route(); if (!location.hash || location.hash === '#/') intro();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel=manifest]')) {
   const had = !!navigator.serviceWorker.controller; let once = false;
