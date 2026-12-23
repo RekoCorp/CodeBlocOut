@@ -16,7 +16,7 @@ export default {
   rules: ['Chacun son tour, on pose une barrière entre deux piquets.', 'Fermer le quatrième côté d’un enclos le rapporte et fait rejouer.', 'Évite de poser la troisième barrière d’un enclos : l’autre n’attend que ça.'],
   goals: [['Bats le Porcelet', r => r.win], ['Bats le Cochon', r => r.win && r.level >= 1], ['Bats le Sanglier', r => r.win && r.level === 2]],
   mount(root, api) {
-    const s = Array(E).fill(0), own = Array(N * N).fill(0), duo = api.level === 3, who = ['', api.pig === 'gascon' ? 'ouest' : api.pig, 'gascon']; let turn = 1, over = false, lock = false;
+    const s = Array(E).fill(0), own = Array(N * N).fill(0), duo = api.level === 3, who = ['', api.pig.startsWith('gascon') ? 'ouest' : api.pig, 'gascon']; let turn = 1, over = false, lock = false;
     const pens = own.map((_, k) => h('div.pen', { style: `grid-area:${(k / N | 0) * 2 + 2}/${k % N * 2 + 2}` })), posts = Array.from({ length: (N + 1) ** 2 }, (_, k) => h('i.post', { style: `grid-area:${(k / (N + 1) | 0) * 2 + 1}/${k % (N + 1) * 2 + 1}` }));
     const bars = s.map((_, e) => { const hz = e < N * (N + 1), k = hz ? e : e - N * (N + 1), w = hz ? N : N + 1, r = k / w | 0, c = k % w; return h('button.bar.' + (hz ? 'hz' : 'vt'), { type: 'button', 'aria-label': `Barrière ${hz ? 'horizontale' : 'verticale'}, rangée ${r + 1}, place ${c + 1}`, style: `grid-area:${hz ? r * 2 + 1 : r * 2 + 2}/${hz ? c * 2 + 2 : c * 2 + 1}`, onclick: () => { if (!lock) play(e); } }); });
     const n = p => own.filter(x => x === p).length, stat = () => api.stats({ [duo ? 'Joueur 1' : 'Toi']: n(1), [duo ? 'Joueur 2' : 'Lui']: n(2), Tour: turn === 1 ? (duo ? 'Joueur 1' : 'À toi') : duo ? 'Joueur 2' : 'Il réfléchit' });

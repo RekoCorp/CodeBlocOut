@@ -15,7 +15,7 @@ export default {
   rules: ['Chacun son tour, on lâche un cochon dans une colonne.', 'Le premier qui en aligne quatre gagne : en ligne, en colonne ou en diagonale.', 'Au clavier : touches 1 à 7.'],
   goals: [['Bats le Porcelet', r => r.win], ['Bats le Cochon', r => r.win && r.level >= 1], ['Bats le Sanglier', r => r.win && r.level === 2]],
   mount(root, api) {
-    const b = Array(W * H).fill(0), duo = api.level === 3, who = ['', api.pig === 'gascon' ? 'ouest' : api.pig, 'gascon']; let turn = 1, over = false, lock = false, n = 0;
+    const b = Array(W * H).fill(0), duo = api.level === 3, who = ['', api.pig.startsWith('gascon') ? 'ouest' : api.pig, 'gascon']; let turn = 1, over = false, lock = false, n = 0;
     const cells = b.map(() => h('span.slot')), cols = Array.from({ length: W }, (_, c) => h('button.col', { type: 'button', 'aria-label': `Colonne ${c + 1}`, onclick: () => { if (!lock) play(c); } }));
     const board = h('div.four', h('div.slots', cells), h('div.cols', cols));
     const say = () => api.stats({ Tour: duo ? (turn === 1 ? 'Joueur 1' : 'Joueur 2') : turn === 1 ? 'À toi' : 'Il réfléchit' });

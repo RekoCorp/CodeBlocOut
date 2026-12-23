@@ -5,6 +5,7 @@ const box = (x, y, w, f, o = '') => `<rect x="${x}" y="${y}" width="${w}" height
 const txt = (t, x, y, s = 22, f = '#35151f') => `<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="middle" font-weight="800" font-family="Bricolage,sans-serif">${t}</text>`;
 const g3 = f => [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => f(8 + i % 3 * 29, 8 + (i / 3 | 0) * 29, i)).join('');
 const D = {
+  peter: () => `<path d="M50 2l10 20 22-12-6 24 22 6-20 14 16 18-24-2-2 24-18-16-18 16-2-24-24 2 16-18L2 40l22-6-6-24 22 12z" fill="#f2c230"/>` + at(pig('ouest', { mood: 'triste' }), 24, 24, 52),
   truffiere: () => g3((x, y, i) => box(x, y, 26, [1, 2, 4, 5].includes(i) ? '#c99a78' : '#7b4633') + (i === 1 ? txt(1, x + 13, y + 21) : i === 4 ? txt(2, x + 13, y + 21) : i === 6 ? at(mole(), x + 1, y + 1, 24) : i === 2 ? at(truffle(), x + 2, y + 2, 22) : '')),
   sudokochon: () => g3((x, y, i) => box(x, y, 26, i === 4 ? '#f5afbd' : '#fff4ee') + (i === 4 ? at(pig('ouest'), x + 1, y + 1, 24) : txt([5, 3, 8, 1, 0, 6, 9, 7, 2][i], x + 13, y + 21))),
   enclos: () => g3((x, y, i) => box(x, y, 26, ['#f2c230', '#f2c230', '#7fb98a', '#8bb8d8', '#8bb8d8', '#7fb98a', '#8bb8d8', '#e58a6a', '#e58a6a'][i]) + ([1, 3, 8].includes(i) ? at(pig(['', 'duroc', '', 'ouest', '', '', '', '', 'gascon'][i]), x + 1, y + 1, 24) : '')),

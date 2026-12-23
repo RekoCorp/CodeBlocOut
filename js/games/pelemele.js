@@ -9,7 +9,7 @@ export default {
   goals: [['Recolle un 3 × 3', r => r.win], ['Recolle un 4 × 4', r => r.win && r.level >= 1], ['Recolle un 4 × 4 en moins de 3 minutes', r => r.win && r.level >= 1 && r.time < 180]],
   mount(root, api) {
     const n = 3 + api.level, t = make(n, api.rng); let m = 0, over = false;
-    const img = `url("data:image/svg+xml,${encodeURIComponent(pig(api.pig, { attrs: 'xmlns="http://www.w3.org/2000/svg"' }))}")`;
+    const img = `url("data:image/svg+xml,${encodeURIComponent(pig(api.pig.split('+')[0], { attrs: 'xmlns="http://www.w3.org/2000/svg"' }))}")`;
     const b = grid(api, { rows: n, cols: n, cls: 'tiles', label: 'Portrait en morceaux', onTap: i => {
       const e = t.indexOf(n * n - 1), row = (i / n | 0) === (e / n | 0); if (over || i === e || (!row && i % n !== e % n)) return;
       const s = row ? Math.sign(i - e) : Math.sign(i - e) * n; for (let k = e; k !== i; k += s) { t[k] = t[k + s]; m++; } t[i] = n * n - 1; api.sfx.tap(); if (m) api.clock.start(); draw();

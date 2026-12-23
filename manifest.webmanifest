@@ -1,6 +1,6 @@
 {
   "id": "./", "name": "Grouik, les jeux de la soue", "short_name": "Grouik",
-  "description": "16 petits jeux chez les cochons, jouables hors ligne.",
+  "description": "17 petits jeux chez les cochons, jouables hors ligne.",
   "lang": "fr", "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#f5afbd", "theme_color": "#f5afbd", "categories": ["games"],
   "icons": [

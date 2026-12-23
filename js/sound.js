@@ -21,6 +21,10 @@ function oink(when = 0, pitch = 1) {
 }
 export const buzz = ms => { if (store.data.settings.vibrate) try { navigator.vibrate?.(ms); } catch { /* non géré */ } };
 export const sfx = {
+  boom: () => {
+    const c = ctx(); buzz(35); if (!c) return; const t = c.currentTime, n = c.sampleRate * .5, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(90, t + .45); g.gain.value = .45; s.connect(f).connect(g).connect(c.destination); s.start(t); tone(70, .3, 'sine', .3);
+  },
   tap: () => tone(330, .06, 'triangle', .08), good: () => { tone(523, .1); tone(784, .16, 'triangle', .12, .08); },
   bad: () => { tone(150, .22, 'sawtooth', .07); buzz(60); }, oink,
   win: () => { [392, 523, 659, 784].forEach((f, i) => tone(f, .2, 'triangle', .13, i * .1)); oink(.42, 1.2); buzz([30, 40, 60]); },

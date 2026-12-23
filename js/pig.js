@@ -2,6 +2,7 @@
 const K = '#2b2026';
 export const BREEDS = [
   { id: 'ouest', name: "Blanc de l'Ouest", at: 0, skin: '#f8c3c8', ear: '#ee9fac', snout: '#ee94a4', flop: true, fact: "Grand cochon rose aux oreilles tombantes, venu de l'ouest de la France." },
+  { id: 'bayonne', name: 'Festayre de Bayonne', at: 10, skin: '#f9b9ae', ear: '#e58d86', snout: '#ea8c84', flop: true, hat: 'beret', fact: 'Il a commencé la fête en juillet. Personne n’a osé lui dire qu’elle était finie.' },
   { id: 'culnoir', name: 'Cul noir limousin', at: 20, skin: '#f6cfc9', ear: K, snout: '#e9a0a2', patches: [[50, 8, 46, 26]], fact: 'Tête et arrière-train noirs, le reste clair. Impossible de le confondre.' },
   { id: 'duroc', name: 'Duroc', at: 50, skin: '#b4532f', ear: '#8d3a20', snout: '#d77e58', fact: "Robe rousse, né aux États-Unis." },
   { id: 'bayeux', name: 'Bayeux', at: 90, skin: '#fbdcd9', ear: '#efb0b4', snout: '#eea2ab', patches: [[24, 40, 11, 12], [70, 24, 10, 9], [80, 66, 9, 10]], flop: true, fact: 'Un Normand clair semé de taches noires bien rondes.' },
@@ -14,11 +15,17 @@ export const BREEDS = [
   { id: 'mangalica', name: 'Mangalica', at: 650, skin: '#efdcae', ear: '#cfae72', snout: '#8d6a5e', wool: true, fact: 'Le cochon frisé de Hongrie, avec une vraie toison.' },
   { id: 'or', name: "Cochon d'or", at: 800, skin: '#f3bd2e', ear: '#d1901a', snout: '#fbdc7a', gold: true, fact: "Aucun éleveur n'en a jamais vu. Toi, si." },
 ];
-export const breed = id => BREEDS.find(b => b.id === id) || BREEDS[0];
+export const breed = id => BREEDS.find(b => b.id === String(id).split('+')[0]) || BREEDS[0];
+export const OUTFITS = { '': 'Au naturel', beret: 'Festayre', toque: 'Chef', casque: 'Artificier' };
+const HATS = {
+  beret: '<path d="M22 86q28 14 56 0l4 8q-32 14-64 0z" fill="#d2261f"/><path d="M62 92l12 10-14 0z" fill="#a81712"/><path d="M12 26C2 8 34-8 62-5c28 2 42 14 34 26-6 8-26 5-46 5s-32 4-38 0z" fill="#d2261f"/><path d="M20 24q30-9 60 0l-2 6q-28-8-56 0z" fill="#a81712"/><path d="M58-4l4-8" stroke="#a81712" stroke-width="5" stroke-linecap="round"/>',
+  toque: '<path d="M26 24C8 20 12-4 30-2 36-16 64-16 70-2c18-2 22 22 4 26l-2 6H28z" fill="#fff"/><path d="M28 24q22-6 44 0v7q-22-6-44 0z" fill="#d9d2d4"/>',
+  casque: '<path d="M16 28C16 4 32-6 50-6s34 10 34 34z" fill="#f2c230"/><path d="M8 27q42-10 84 0v7q-42-9-84 0z" fill="#d1901a"/><path d="M45-6h10v30H45z" fill="#d1901a"/>',
+};
 let uid = 0;
 /** Tête de cochon en SVG. mood: calme | joie | triste | dodo. mud: couverte de boue. */
 export function pig(id = 'ouest', { mood = 'calme', mud = false, attrs = '' } = {}) {
-  const b = typeof id === 'object' ? id : breed(id), n = 'pg' + ++uid, eye = b.eye || '#2a1119';
+  const b = typeof id === 'object' ? id : breed(id), hat = HATS[String(id).split('+')[1] || b.hat] || '', n = 'pg' + ++uid, eye = b.eye || '#2a1119';
   const head = 'M50 14C76 14 92 32 92 55C92 78 74 92 50 92C26 92 8 78 8 55C8 32 24 14 50 14Z';
   const ears = b.flop
     ? `<path d="M30 17C16 8 3 18 4 42C15 45 28 36 33 24Z"/><path d="M70 17C84 8 97 18 96 42C85 45 72 36 67 24Z"/>`
@@ -30,14 +37,14 @@ export function pig(id = 'ouest', { mood = 'calme', mud = false, attrs = '' } = 
       : `<circle cx="31" cy="45" r="5" fill="${eye}"/><circle cx="69" cy="45" r="5" fill="${eye}"/>${mood === 'triste' ? `<path d="M23 36l12-4M77 36l-12-4" stroke="${eye}" stroke-width="3.5" stroke-linecap="round"/>` : ''}`;
   const wool = b.wool ? [18, 34, 50, 66, 82].map((x, i) => `<circle cx="${x}" cy="${[31, 18, 14, 18, 31][i]}" r="11"/>`).join('') : '';
   const mouth = mood === 'triste' ? 'M40 86q10-6 20 0' : 'M38 82q12 8 24 0';
-  return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false" ${attrs}><clipPath id="${n}"><path d="${head}"/></clipPath>
+  return `<svg viewBox="${hat ? '-7 -14 114 114' : '0 0 100 100'}" aria-hidden="true" focusable="false" ${attrs}><clipPath id="${n}"><path d="${head}"/></clipPath>
 <g fill="${b.ear}">${ears}</g><path d="${head}" fill="${b.skin}"/><g clip-path="url(#${n})">
 ${b.band ? `<rect x="41" y="0" width="18" height="100" fill="${b.band}"/>` : ''}${(b.patches || []).map(([x, y, rx, ry, c]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c || K}"/>`).join('')}
 ${mud ? `<path d="M0 0H100V36Q90 30 84 44T66 34T48 40T30 32T14 46T0 38Z" fill="#6d3f2c"/><circle cx="80" cy="74" r="7" fill="#6d3f2c"/><circle cx="18" cy="72" r="5" fill="#6d3f2c"/>` : ''}</g>
 ${wool ? `<g fill="#f7ebcb" stroke="#d8c08a" stroke-width="2">${wool}</g>` : ''}${b.wattles ? `<g fill="${b.ear}"><ellipse cx="33" cy="93" rx="4" ry="7"/><ellipse cx="67" cy="93" rx="4" ry="7"/></g>` : ''}
 ${mud || b.id === 'basque' ? `<circle cx="31" cy="45" r="9" fill="#fbe9e6"/><circle cx="69" cy="45" r="9" fill="#fbe9e6"/>` : ''}${eyes}
 <path d="${mouth}" fill="none" stroke="${eye}" stroke-width="3" stroke-linecap="round"/><ellipse cx="50" cy="65" rx="20" ry="14.5" fill="${b.snout}"/><ellipse cx="43" cy="65" rx="3.6" ry="5.6" fill="#2a1119" opacity=".78"/><ellipse cx="57" cy="65" rx="3.6" ry="5.6" fill="#2a1119" opacity=".78"/>
-${b.gold ? '<path d="M24 28l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#fff6cf"/>' : ''}</svg>`;
+${b.gold ? '<path d="M24 28l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#fff6cf"/>' : ''}${hat}</svg>`;
 }
 export const truffle = (attrs = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" ${attrs}><path d="M12 2.5c3 0 4 1.6 6 2.6s3.6 3.2 3.2 6.4.3 4.400-2.200 6.800-4.200 3.200-7.200 3.200-5.700-.6-7.500-3.100S2 14 2.700 11s1.100-4.700 3.300-6S9 2.500 12 2.500z" fill="#4b2f27"/><g fill="#8a6350"><circle cx="9" cy="8" r="1.500"/><circle cx="15" cy="9.500" r="1.300"/><circle cx="11" cy="13.500" r="1.500"/><circle cx="16.500" cy="15" r="1.200"/><circle cx="7" cy="15" r="1.100"/></g></svg>`;
 export const mole = () => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 16c24 0 34 24 34 50 0 14-14 20-34 20s-34-6-34-20c0-26 10-50 34-50z" fill="#4a3f4c"/><path d="M34 42h10M56 42h10" stroke="#fff" stroke-width="4" stroke-linecap="round"/><ellipse cx="50" cy="56" rx="11" ry="8" fill="#ef9aa8"/><g fill="#efb3b0"><ellipse cx="22" cy="74" rx="11" ry="8"/><ellipse cx="78" cy="74" rx="11" ry="8"/></g></svg>`;

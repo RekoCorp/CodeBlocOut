@@ -1,8 +1,10 @@
 import { h, fmt, toast, modal } from './ui.js';
-import { pig, BREEDS, breed, truffle } from './pig.js';
+import { pig, BREEDS, breed, truffle, OUTFITS } from './pig.js';
 import { store, day, dayBefore, liveStreak } from './store.js';
 import { rng, hash } from './rng.js';
 import { sfx, buzz } from './sound.js';
+import { boom, boomAt, shake } from './fx.js';
+import { intro } from './intro.js';
 import { icon } from './icons.js';
 import { GAMES, GROUPS, PAY, better } from './games/index.js';
 
@@ -11,6 +13,7 @@ const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const total = GAMES.length * 3, doneCount = () => GAMES.reduce((n, g) => n + g.goals.filter((_, i) => store.data.done[`${g.id}.${i}`]).length, 0);
 const has = b => store.data.truffes >= b.at, herd = () => BREEDS.filter(has), nextPig = () => BREEDS.find(b => !has(b));
 const myPig = () => has(breed(store.data.pig)) ? store.data.pig : 'ouest';
+const dressed = () => myPig() + (store.data.outfit ? '+' + store.data.outfit : '');
 const DAILY = GAMES.filter(g => g.daily != null);
 /** Le tour des jeux change chaque jour, sans jamais tomber deux fois de suite sur le même. */
 export function dailyFor(d = day()) { const [y, m, j] = d.split('-').map(Number), n = Math.floor(Date.UTC(y, m - 1, j) / 864e5); return DAILY[(n * 3) % DAILY.length]; }
@@ -30,9 +33,14 @@ async function install() {
   const d = modal('sheet', h('h2', 'Installer Grouik'), h('p', ios ? 'Dans Safari, touche le bouton Partager, puis « Sur l’écran d’accueil ».' : 'Ouvre le menu de ton navigateur, puis choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».'), h('button.btn', { onclick: () => d.close() }, 'Compris'));
 }
 
+const QUIPS = {
+  win: ['Ton cochon exige désormais qu’on le vouvoie.', 'Un jambon de Bayonne a été ouvert en ton honneur. Par un végétarien, mais l’intention y est.', 'La ferme entière applaudit. Surtout les canards.', 'Même le piment d’Espelette te trouve piquant.', 'On va encadrer ta souris. Ou ton pouce.'],
+  lose: ['Ton cochon regarde ailleurs, par politesse.', 'Rien de grave. Le tracteur aussi cale au démarrage.', 'On dira que c’était le vent.', 'Le conseil de la ferme a voté : tu peux recommencer.', 'Même le jambon a sué.'],
+};
+const quip = (good, r) => { const l = QUIPS[good ? 'win' : 'lose']; return `« ${l[Math.floor(Math.random() * l.length)]} »`; };
 function home() {
   const s = store.data, dg = dailyFor(), did = s.daily.last === day(), streak = liveStreak(s.daily), nb = nextPig();
-  const pupils = [0, 1].map(() => h('i')), snout = h('button.snout', { type: 'button', 'aria-label': `Lancer le défi du jour : ${dg.name}`, onclick: () => { sfx.oink(); buzz(20); snout.classList.add('squish'); setTimeout(() => { location.hash = '#/defi'; }, 260); } }, h('i'), h('i'));
+  const pupils = [0, 1].map(() => h('i')), snout = h('button.snout', { type: 'button', 'aria-label': `Lancer le défi du jour : ${dg.name}`, onclick: () => { if (snout.disabled) return; snout.disabled = true; sfx.oink(); snout.classList.add('squish'); setTimeout(() => { sfx.boom(); boomAt(snout, 40); shake(); }, 220); setTimeout(() => { if (snout.isConnected) location.hash = '#/defi'; }, 800); } }, h('i'), h('i'));
   const face = h('section.face', h('div.ear.l'), h('div.ear.r'), h('div.eyes', pupils.map(p => h('span', p))), snout,
     h('div.pitch', h('h1', 'Appuie sur le groin'), h('p', did ? `Défi du jour réussi : ${dg.name}. Tu peux le rejouer.` : `Défi du jour : ${dg.name}. ${dg.tag}`), h('p.streak', streak ? `Série en cours : ${plural(streak, 'jour')}` : 'Une nouvelle partie chaque matin, la même pour tous.')));
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) face.addEventListener('pointermove', e => pupils.forEach(p => { const r = p.parentNode.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); p.style.transform = `translate(${Math.cos(a) * 26}%,${Math.sin(a) * 26}%)`; }));
@@ -51,7 +59,8 @@ function carnet() {
 function troupeau() {
   const mine = myPig(), nb = nextPig();
   view.replaceChildren(h('div.wrap', h('h1', 'Ton troupeau'), h('p.lead', nb ? `${plural(herd().length, 'cochon')} sur ${BREEDS.length}. Le prochain arrive à ${nb.at} truffes.` : 'Le troupeau est au complet. Chapeau.'), h('p', 'Le cochon choisi t’accompagne dans les jeux.'),
-    h('div.herd', BREEDS.map(b => has(b) ? h('button.pigcard' + (b.id === mine ? '.on' : ''), { type: 'button', 'aria-pressed': String(b.id === mine), onclick: () => { store.data.pig = b.id; store.save(); sfx.oink(); troupeau(); } }, h('span', { svg: pig(b, { mood: b.id === mine ? 'joie' : 'calme' }) }), h('strong', b.name), h('small', b.fact)) : h('div.pigcard.locked', h('span.shade', { svg: pig(b) }), h('strong', 'Mystère'), h('small', `À ${b.at} truffes`))))));
+    h('div.levels', { role: 'group', 'aria-label': 'Tenue' }, Object.entries(OUTFITS).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(store.data.outfit === k), onclick: () => { store.data.outfit = k; store.save(); sfx.oink(); troupeau(); } }, t))),
+    h('div.herd', BREEDS.map(b => has(b) ? h('button.pigcard' + (b.id === mine ? '.on' : ''), { type: 'button', 'aria-pressed': String(b.id === mine), onclick: () => { store.data.pig = b.id; store.save(); sfx.oink(); troupeau(); } }, h('span', { svg: pig(b.id === mine ? dressed() : b.id, { mood: b.id === mine ? 'joie' : 'calme' }) }), h('strong', b.name), h('small', b.fact)) : h('div.pigcard.locked', h('span.shade', { svg: pig(b) }), h('strong', 'Mystère'), h('small', `À ${b.at} truffes`))))));
 }
 
 function theme() { const t = store.data.settings.theme; document.documentElement.dataset.theme = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'nuit' : 'jour') : t; document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()); }
@@ -83,7 +92,7 @@ function play(g, daily) {
     const now = () => Math.floor(sec + (run ? (performance.now() - base) / 1000 : 0));
     const paint = () => { const o = g.score === 'temps' || run || sec ? { ...shown, Temps: fmt.temps(now()) } : shown; stats.replaceChildren(...Object.entries(o).map(([k, v]) => h('div', h('dt', k), h('dd', String(v))))); };
     const api = {
-      dead: false, level, pig: myPig(), sfx, buzz, toast, rng: rng(daily ? hash(day() + g.id) : undefined), stats(o) { shown = o; paint(); },
+      dead: false, level, pig: dressed(), sfx, buzz, toast, rng: rng(daily ? hash(day() + g.id) : undefined), stats(o) { shown = o; paint(); },
       on(t, e, f) { t.addEventListener(e, f, { signal: ac.signal }); },
       after(ms, f) { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); return t; },
       frame(f) { const loop = t => { f(t); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); },
@@ -108,8 +117,9 @@ function play(g, daily) {
     const fresh = BREEDS.slice(before, herd().length), good = r.duo || ok; good ? sfx.win() : r.win === null ? sfx.oink() : sfx.lose();
     const title = r.title || (r.win ? 'Gagné !' : r.win === null ? 'Égalité' : 'Raté');
     const share = async () => { const t = `Grouik, défi du ${new Date().toLocaleDateString('fr-FR')} : ${g.name}${g.score ? ', ' + fmt[g.score](r.score) : ''}. Série : ${plural(s.daily.streak, 'jour')}.`; try { if (navigator.share) await navigator.share({ text: t, url: location.href.split('#')[0] }); else { await navigator.clipboard.writeText(t); toast('Résultat copié.'); } } catch { /* partage annulé */ } };
-    const d = modal('sheet', h('div.big', { svg: pig(fresh[0] || myPig(), { mood: good ? 'joie' : 'triste' }) }), h('h2', title), h('p', r.text), g.score && ok && r.score != null && h('p.score', fmt[g.score](r.score)), lines.length > 0 && h('ul.lines', lines.map(l => h('li', l))), gain > 0 && h('p.gain', h('span', { svg: truffle() }), `+${plural(gain, 'truffe')}`), fresh.map(b => h('p.fresh', `${b.name} rejoint ton troupeau !`)),
+    const d = modal('sheet', h('div.big', { svg: pig(fresh[0]?.id || dressed(), { mood: good ? 'joie' : 'triste' }) }), h('h2', title), h('p', r.text), h('p.quip', quip(good, r)), g.score && ok && r.score != null && h('p.score', fmt[g.score](r.score)), lines.length > 0 && h('ul.lines', lines.map(l => h('li', l))), gain > 0 && h('p.gain', h('span', { svg: truffle() }), `+${plural(gain, 'truffe')}`), fresh.map(b => h('p.fresh', `${b.name} rejoint ton troupeau !`)),
       h('div.tools', h('button.btn', { autofocus: true, onclick: () => { d.close(); start(); } }, daily && ok ? 'Refaire' : 'Rejouer'), daily && ok && h('button.btn.soft', { onclick: share }, 'Partager'), h('button.btn.soft', { onclick: () => { d.close(); location.hash = '#/'; } }, 'Autres jeux')));
+    if (good) { sfx.boom(); boom(innerWidth / 2, innerHeight * .4, lines.length ? 70 : 40); } else boom(innerWidth / 2, innerHeight * .35, 6, ['chili']);
     return d;
   }
   start();
@@ -125,7 +135,7 @@ function route() {
 addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true }); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 addEventListener('appinstalled', () => { installer = null; toast('Grouik est installé.'); route(); });
-theme(); route();
+theme(); route(); if (!location.hash || location.hash === '#/') intro();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel=manifest]')) {
   const had = !!navigator.serviceWorker.controller; let once = false;
   navigator.serviceWorker.register('sw.js').then(r => { const offer = w => w && had && toast('Une nouvelle version est prête.', { label: 'Mettre à jour', run: () => { once = true; w.postMessage('go'); } }); offer(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => w.state === 'installed' && offer(w)); }); }).catch(() => {});

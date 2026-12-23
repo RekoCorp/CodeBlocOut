@@ -2,7 +2,7 @@
 
 Sorry Guigui, j'étais obligé 😂
 
-**Grouik** : 16 petits jeux chez les cochons, sur PC et téléphone, installables et jouables hors ligne. Ni pub, ni compte, ni dépendance.
+**Grouik** : 17 petits jeux chez les cochons, sur PC et téléphone, installables et jouables hors ligne. Ni pub, ni compte, ni dépendance.
 
 ## Lancer
 
@@ -23,6 +23,8 @@ Sur GitHub : Settings → Pages → Deploy from a branch → `main`, dossier `/ 
 3. Teste sa logique dans `tests/`, puis lance `npm run release`.
 
 `api` fournit le hasard à graine, le chrono, les sons et `finish()`. Passe par `api.on`, `api.after` et `api.frame` : tout est nettoyé quand on quitte le jeu.
+
+Pour les explosions : `boom()` et `shake()` dans `js/fx.js`. Les animations se coupent si l'appareil demande moins de mouvement.
 
 ## Données
 
